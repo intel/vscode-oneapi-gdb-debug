@@ -99,20 +99,26 @@ export class SelectedLaneViewProvider implements WebviewViewProvider {
         }
     }
 
-    public async setView(currentThread: CurrentThread, executionMask: string, hitLanesMask: string, length: number){
+    public async setView(currentThread: CurrentThread, executionMask: string, metBPConditions: boolean | undefined){
+
+        let stateMsg = "Inactive";
+
+        if (metBPConditions !== undefined && !metBPConditions) {
+            stateMsg = "Active";
+        } else {
+            stateMsg = "Active - have met breakpoint conditions";
+        }
         const table = `<table>
-            <tr><td>Lane Number: </td>
+            <tr><td>Lane Index: </td>
             <td id="selectedLane">${currentThread.lane}</td></tr>
-            <tr><td>Work item Global ID (x,y,z): </td>
+            <tr><td>State: </td>
+            <td id="selectedMask">${stateMsg}</td></tr>
+            <tr><td>Work-item Global ID (x,y,z): </td>
             <td id="workitemGlobalid">${currentThread.workitemGlobalid.toString()}</td></tr>
-            <tr><td>Work item Local ID (x,y,z): </td>
+            <tr><td>Work-item Local ID (x,y,z): </td>
             <td id="workitemLocalid">${currentThread.workitemLocalid.toString()}</td></tr>
             <tr><td>Execution Mask: </td>
             <td id="selectedMask">${executionMask}</td></tr>
-            <tr><td>Hit Lanes Mask: </td>
-            <td id="hitLanesMask">${hitLanesMask}</td></tr>
-            <tr><td>SIMD Width: </td>
-            <td id="selectedWidth">${length}</td></tr>
         </table>`;
 
         try {
