@@ -484,7 +484,7 @@
         "compile": "tsc -p ./",
         "watch": "tsc -watch -p ./",
         "pretest": "npm run compile",
-        "lint": "eslint -c .eslintrc.js --fix --ext .ts ./",
+        "lint": "eslint -c eslint.config.mjs --fix ./",
         "package": "vsce package",
         "get-vscode": "extest get-vscode -s test-resources",
         "prebasic-ui-tests": "yarn run get-vscode && extest install-from-marketplace ms-vscode.cmake-tools ms-vscode.cpptools intel-corporation.oneapi-analysis-configurator intel-corporation.oneapi-samples intel-corporation.oneapi-environment-configurator -s test-resources",
@@ -492,6 +492,8 @@
         "postbasic-ui-tests": "rm -rf ~/.vscode/extensions/"
     },
     "devDependencies": {
+        "@eslint/js": "^9.13.0",
+        "@stylistic/eslint-plugin-ts": "^2.9.0",
         "@types/chai": "^4.3.19",
         "@types/glob": "^8.1.0",
         "@types/mocha": "^10.0.8",
@@ -504,7 +506,8 @@
         "@vscode/vsce": "^3.1.0",
         "axios": "^1.7.7",
         "chai": "4.4.1",
-        "eslint": "^9.10.0",
+        "eslint": "^9.13.0",
+        "globals": "^15.11.0",
         "mocha": "^10.7.3",
         "mocha-junit-reporter": "^2.2.1",
         "mocha-multi-reporters": "^1.5.1",
@@ -512,6 +515,7 @@
         "source-map-support": "^0.5.21",
         "type-fest": "^4.26.1",
         "typescript": "^5.6.2",
+        "typescript-eslint": "^8.11.0",
         "vscode-extension-tester": "^8.7.0"
     },
     "repository": {
