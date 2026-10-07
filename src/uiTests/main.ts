@@ -36,6 +36,7 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
 
     beforeEach(async function() {
         await ChangeLocalVsCodeSettings("debug.toolBarLocation", "docked");
+        await ChangeLocalVsCodeSettings("workbench.externalBrowser", "firefox");
 
         if (!testOptions.remoteTests) {
             await VSBrowser.instance.openResources(TEST_DIR);
@@ -46,7 +47,8 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
             "security.workspace.trust.enabled": false,
             "remote.SSH.useLocalServer": false,
             "remote.SSH.connectTimeout": this.defaultTimeout / 1000,
-            "remote.SSH.remotePlatform": { [testOptions.remoteHost]: "linux" }
+            "remote.SSH.remotePlatform": { [testOptions.remoteHost]: "linux" },
+            "workbench.externalBrowser": "firefox"
         };
 
         for (const [key, value] of Object.entries(settings)) {

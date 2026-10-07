@@ -86,10 +86,10 @@ export async function CheckIfBreakpointConditionHasBeenMet(options: {
     })() : undefined;
     const consoleOutput = await GetDebugConsoleOutput();
     const lastBreakpointHit = consoleOutput.join("\n").match(/Thread.*hit.*with SIMD lane.*at.*/gm)?.pop() as string;
-    const lastLaneSwitch = consoleOutput.join("\n").match(/\[Switching to thread \d+.\d+:\d+ \([A-Z]* \d+.\d+.\d+.\d+ lane \d+\)]/gm)?.pop() as string;
+    const lastLaneSwitch = consoleOutput.join("\n").match(/\[Switching to thread \d+.\d+:\d+ \([A-Z]* \d+.\d+.\d+.\d+\)]/gm)?.pop() as string;
     const targetIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, "(", ")]");
-    const threadIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, "thread ", "(");
-    const laneIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, "lane ", ")]");
+    const threadIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, ".", ":");
+    const laneIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, ":", " (ZE");
 
     assert.isTrue([currentThread.targetId, targetIdDebugConsole].every(x => x === expectedThread.targetId) &&
     lastBreakpointHit.includes(threadIdDebugConsole) &&
@@ -106,7 +106,7 @@ export async function RemoveAllBreakpoints(): Promise<void> {
 }
 
 async function GetConditionalBreakpointExpressionInput() {
-    const conditionExpressionInputBox = await new Workbench().getDriver().findElement(By.css("div.inputContainer > div > div > textarea.inputarea.monaco-mouse-cursor-text"));
+    const conditionExpressionInputBox = await new Workbench().getDriver().findElement(By.css("div.inputContainer > div > div > div.native-edit-context"));
 
     if (!conditionExpressionInputBox) { throw new Error("Cannot find conditional BP expression input box"); }
     return conditionExpressionInputBox;

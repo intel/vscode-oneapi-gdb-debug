@@ -54,6 +54,7 @@ async function CheckOnlineHelpTest(): Promise<void> {
                 assert.equal(title, onlineHelpNotification.installButton, `Open button doesn't exists. Actual: '${title}' | Expected: '${onlineHelpNotification.installButton}'`);
                 logger.Pass(`Open button exists. Button: '${title}'`);
                 await TakeNotificationAction(notification, onlineHelpNotification.installButton);                   
+                await Wait(2 * 1000);
                 const popup = await new Workbench().getDriver().findElement(By.className("monaco-dialog-box"));
 
                 await Wait(2 * 1000);

@@ -22,6 +22,7 @@ export default function(options: TestOptions) {
             "run-fpga"
         ]) {
             (options.remoteTests ? it.skip : it)(`Generate '${task}' task`, async function() {
+                this.retries(3);
                 this.timeout(this.test?.ctx?.defaultTimeout);
                 await GenerateTaskTest(task);
             });

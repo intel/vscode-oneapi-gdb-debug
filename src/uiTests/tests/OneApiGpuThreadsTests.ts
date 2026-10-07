@@ -138,7 +138,7 @@ async function CheckSimdLaneSymbols(options: TestOptions): Promise<void> {
         logger.Info(`Check if current lane indicator '${indicator}' is present on current lane '${currentLane.laneId}'`);
         assert.strictEqual(currentLane.indicator, indicator, `Current lane indicator '${indicator}' is not present on current lane '${currentLane.laneId}'`);
         logger.Info(`Current lane indicator '${indicator}' is present on current lane '${currentLane.laneId}'`);
-        const settingsEditor = await new Workbench().openSettings();
+        let settingsEditor = await new Workbench().openSettings();
 
         await SetSettingValue("ACTIVE_LANE_SYMBOL", "Aa", settingsEditor);
         const activeLanevalidationMessage = await settingsEditor.getDriver().findElement(By.className("setting-item-validation-message")).getText();
@@ -146,13 +146,16 @@ async function CheckSimdLaneSymbols(options: TestOptions): Promise<void> {
         logger.Info("Check if validation message is 'Value must be 1 or fewer characters long.'");
         assert.strictEqual(activeLanevalidationMessage, "Value must be 1 or fewer characters long.", "Validation message is not equal to 'Value must be 1 or fewer characters long.'");
         logger.Pass("Validation message is 'Value must be 1 or fewer characters long.'");
+        settingsEditor = await new Workbench().openSettings();
         await SetSettingValue("ACTIVE_LANE_SYMBOL", activeLaneSymbol, settingsEditor);
+        settingsEditor = await new Workbench().openSettings();
         await SetSettingValue("INACTIVE_LANE_SYMBOL", "Ii", settingsEditor);
         const inactiveLanevalidationMessage = await settingsEditor.getDriver().findElement(By.className("setting-item-validation-message")).getText();
 
         logger.Info("Check if validation message is 'Value must be 1 or fewer characters long.'");
         assert.strictEqual(inactiveLanevalidationMessage, "Value must be 1 or fewer characters long.", "Validation message is not equal to 'Value must be 1 or fewer characters long.'");
         logger.Pass("Validation message is 'Value must be 1 or fewer characters long.'");
+        settingsEditor = await new Workbench().openSettings();
         await SetSettingValue("INACTIVE_LANE_SYMBOL", inactiveLaneSymbol, settingsEditor);
         const threadsAfterSettingsChange = await GetGpuThreads();
         const allActiveLanes = threadsAfterSettingsChange.flatMap(t => t.simdLanes.filter(l => l.state === "Active" || l.state === "Hit"));

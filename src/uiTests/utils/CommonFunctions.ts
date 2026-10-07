@@ -259,7 +259,7 @@ export async function LaunchSequence(options: FsOptions): Promise<void> {
     await InitDefaultEnvironment();
     await AddTask({
         "label": "preTask",
-        "command": "source /opt/intel/oneapi/setvars.sh --force && mkdir -p build && cd build && cmake .. && make && echo simple preTask",
+        "command": "source $ONEAPI_ROOT/setvars.sh --force && mkdir -p build && cd build && cmake .. && make && echo simple preTask",
         "type": "shell",
         "problemMatcher": []
     }, options);
@@ -487,7 +487,7 @@ export async function CheckIfBreakpointHasBeenSet({ fileName, lineNumber }: Brea
             Details: await x.getAttribute("aria-label")
         };
     }));
-    const matches = breakpointsParsed?.filter(x => Boolean(x.Enabled) && x.Details.includes(`${fileName} ${lineNumber}`));
+    const matches = breakpointsParsed?.filter(x => Boolean(x.Enabled) && (typeof(x.Details) == "string" && x.Details.includes(`${fileName} ${lineNumber}`)));
     
     assert.notEqual(matches?.length, 0, `Breakpoint '${fileName}:${lineNumber}' has not been set.`);
     logger.Pass(`Breakpoint '${fileName}:${lineNumber}' has been set`);
@@ -703,6 +703,14 @@ export async function InitDefaultEnvironment(): Promise<void> {
     }, 10 * 1000) as InputBox;
 
     await Wait(2 * 1000);
+    const notifications = await GetNotifications(NotificationType.Any);
+    for (const notification of notifications) {
+        const message = await notification.getMessage();
+        if (message.includes("oneAPI environment script was found in the following path")) {
+            return;
+        }
+    }
+
     const quickPick = await input.findQuickPick(0);
 
     await Wait(2 * 1000);
@@ -747,10 +755,10 @@ async function CreateCCppPropertiesFile(options: FsOptions): Promise<void> {
                 "name": "Linux",
                 "includePath": [
                     "${workspaceFolder}/**",
-                    "/opt/intel/oneapi/compiler/latest/linux/include",
-                    "/opt/intel/oneapi/compiler/latest/linux/include/sycl",
-                    "/opt/intel/oneapi/dev-utilities/latest/include/",
-                    "/opt/intel/oneapi/dev-utilities/latest/include"
+                    "${env:ONEAPI_ROOT}/compiler/latest/include",
+                    "${env:ONEAPI_ROOT}/compiler/latest/include/sycl",
+                    "${env:ONEAPI_ROOT}/dev-utilities/latest/include/",
+                    "${env:ONEAPI_ROOT}/dev-utilities/latest/include"
                 ],
                 "defines": [],
                 "compilerPath": "/usr/bin/gcc",
@@ -856,7 +864,7 @@ async function GenerateLaunchConfigurations(options: FsOptions): Promise<string>
 
     assert.exists(launchJson.configurations[0], "[ERROR] Debug launch configuration hasn't been created!");
     logger.Pass("Debug launch configuration has been created and exists in 'launch.json'");
-    launchJson.configurations[0].miDebuggerPath = "/opt/intel/oneapi/debugger/latest/bin/gdb-oneapi";
+    launchJson.configurations[0].miDebuggerPath = "${env:ONEAPI_ROOT}/debugger/latest/bin/gdb-oneapi";
     const configurationName: string = launchJson.configurations[0].name;
 
     await WriteFileAsync(launchJsonPath, JSON.stringify(launchJson), options);

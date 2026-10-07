@@ -141,7 +141,7 @@ async function RefreshSimdDataTest(options: TestOptions): Promise<void> {
         }, 10 * 1000) as string[];
         const bpinfo = await GetCallStackInfo();
         const currentThreadId = Number(GetStringBetweenStrings(bpinfo, "[", "]"));
-        const currentThreadLane = GetStringBetweenStrings(consoleOutput, "lane ", ")]");
+        const currentThreadLane = GetStringBetweenStrings(consoleOutput, ":", " (ZE");
         const deviceName = GetStringBetweenStrings(terminalOutput as string, "device: [", "] from");
 
         assert.include(hwInfoViewContent.join("\n"), deviceName, `Device name doesn't match.\nExpected: '${deviceName}'\nto be included in ${hwInfoViewContent}`);
@@ -330,8 +330,8 @@ async function CheckIfHwInfoViewContainsExpectedInfo() {
 async function CheckIfGpuThreadsViewContainsExpectedInfo() {
     const consoleOutput = await GetDebugConsoleOutput();
     const lastBreakpointHit = consoleOutput.join("\n").match(/Thread.*hit.*with SIMD lane.*at.*/gm)?.pop() as string;
-    const lastLaneSwitch = consoleOutput.join("\n").match(/\[Switching to thread \d+.\d+:\d+ \([A-Z]* \d+.\d+.\d+.\d+ lane \d+\)]/gm)?.pop();
-    const lastLaneSwitchId = GetStringBetweenStrings(lastLaneSwitch as string, "lane ", ")]");
+    const lastLaneSwitch = consoleOutput.join("\n").match(/\[Switching to thread \d+.\d+:\d+ \([A-Z]* \d+.\d+.\d+.\d+\)]/gm)?.pop();
+    const lastLaneSwitchId = GetStringBetweenStrings(lastLaneSwitch as string, ":", " (ZE");
     const currentThread = await GetCurrentThread() as Thread;
 
     assert.strictEqual(currentThread.simdLanes.find(x => x.current)?.laneId, Number(lastLaneSwitchId), "Current lane is not marked as current in OneAPI GPU threads view");
@@ -362,7 +362,7 @@ async function GetLaneIdFromView(pane: LaneContainingPane) {
             return laneNumberParsed;
         }, 60 * 1000, true) as number;
     case "DebugConsole":
-        return Number(GetStringBetweenStrings((await GetDebugConsoleOutput()).reverse().find(x => x.includes("Switching to thread")) as string, "lane ", ")]"));
+        return Number(GetStringBetweenStrings((await GetDebugConsoleOutput()).reverse().find(x => x.includes("Switching to thread")) as string, ":", " (ZE"));
     case "oneAPI GPU Threads Section":
         return (await GetCurrentThread())?.simdLanes.find(x => x.current)?.laneId as number;
     }
@@ -439,17 +439,17 @@ async function GetCallStackInfo(): Promise<string> {
     }
     const paneContent = await pane?.findElement(By.xpath("following-sibling::*"));
     const rows = await paneContent?.findElements(By.className("monaco-list-row"));
-    let bpinfo = "";
+    let bpinfo: string | null = "";
 
     for (const row of rows as WebElement[]) {
         bpinfo = await row.getAttribute("aria-label");
 
-        if (bpinfo.includes("Paused on breakpoint")) {
+        if (typeof(bpinfo) === "string" && bpinfo.includes("Paused on breakpoint")) {
             break;
         }
     }
 
-    return bpinfo;
+    return bpinfo ?? "";
 }
 
 async function GetCurrentDevice(): Promise<HwInfo> {

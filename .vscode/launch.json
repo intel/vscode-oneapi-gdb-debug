@@ -43,8 +43,15 @@
 				"--mocha_config",
 				"${workspaceFolder}/src/uiTests/configs/.mocharc-debug.js",
 				"-s",
-				"test-resources"
+				"test-resources",
+				"--package_options",
+				"{\"useYarn\":false}",
+				"-c",
+				"1.138.0",
 			],
+			"env": {
+				"DISPLAY": ""
+			},
 			"console": "integratedTerminal",
 			"internalConsoleOptions": "neverOpen"
 		}

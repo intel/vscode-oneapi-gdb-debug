@@ -40,8 +40,8 @@ export async function GetGpuThreads(): Promise<Thread[]> {
 
                             for (const lane of lanes) {
                                 const customSymbol = await lane.getText();
-                                const laneId = await lane.getAttribute("id");
-                                const laneClass = await lane.getAttribute("class");
+                                const laneId = await lane.getAttribute("id") ?? "";
+                                const laneClass = await lane.getAttribute("class") ?? "";
                                 const simdDetails = JSON.parse(laneId) as SimdLaneDetails;
                                 const current = laneClass.includes("current");
                                 const active = laneClass.includes("colored");
@@ -63,7 +63,7 @@ export async function GetGpuThreads(): Promise<Thread[]> {
                             }
                         }
                     }
-                    let location: string | undefined;
+                    let location: string | null = null;
 
                     const rowClass = await data.getAttribute("class");
 
@@ -96,7 +96,12 @@ export async function GetGpuThreads(): Promise<Thread[]> {
 }
 
 export async function GetCurrentThread(threads?: Thread[]): Promise<Thread | undefined> {
-    threads = threads ?? await GetGpuThreads();
-
-    return threads.find(x => x.simdLanes.find(x => x.current));
+     threads = threads ?? await Retry(async() => {
+        const tmp = await GetGpuThreads();
+        if (!tmp.length) {
+            throw new Error("Failed to get GPU thread");
+        }
+        return tmp;
+     }, 30 * 1000, true) as Thread[];
+     return threads.find(x => x.simdLanes.find(x => x.current));
 }
