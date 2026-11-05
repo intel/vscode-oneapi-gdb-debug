@@ -7,31 +7,47 @@
 import * as vscode from "vscode";
 import { execSync } from "child_process";
 import { posix, parse } from "path";
+import { log } from "./ExtensionLogger";
+import { OneApiDebuggerName } from "./Consts";
+
+const windowsPlatform = process.platform === "win32";
 
 const debugConfigTemplate = {
-    name: "(gdb-oneapi) ${workspaceFolderBasename} Launch",
-    miDebuggerPath: "gdb-oneapi",
+    name: `(${OneApiDebuggerName}) \$\{workspaceFolderBasename\} ${windowsPlatform ? "Attach" : "Launch"}`,
+    miDebuggerPath: OneApiDebuggerName,
     MIMode: "gdb",
     type: "cppdbg",
-    request: "launch",
+    request: windowsPlatform ? "attach" : "launch",
     preLaunchTask: "",
     postDebugTask: "",
-    stopAtEntry: true,
-    program: "${workspaceFolder}/src/array-transform",
-    cwd: "${workspaceFolder}/build",
+    ... (!windowsPlatform ? { stopAtEntry: true } : {}),
+    program: "${workspaceFolder}/your_executable",
+    cwd: "${workspaceFolder}/your_build_directory",
     args: [] as string[],
     environment: [
         { name: "ZET_ENABLE_PROGRAM_DEBUGGING", value: "1" },
-        { name: "IGC_EnableGTLocationDebugging", value: "1" },
     ],
-    externalConsole: false,
+    ... (windowsPlatform ? { externalConsole: false } : {}),
     setupCommands: [
         { description: "Disable MI-async", text: "set mi-async off", ignoreFailures: true },
         { description: "Enable auto-load for all paths. Considered a security risk. See link for details: https://sourceware.org/gdb/current/onlinedocs/gdb.html/Auto_002dloading-safe-path.html", text: "set auto-load safe-path /", ignoreFailures: true },
         { description: "Enable pretty-printing for gdb", text: "set print pretty on", ignoreFailures: true },
+        { description: "Enable pretty-printing for mi/gdb", text: "-enable-pretty-printing", ignoreFailures: true },
         { description: "Set Disassembly Flavor to Intel", text: "set disassembly intel", ignoreFailures: true },
         { description: "Do not display function arguments when printing a stack frame", text: "set print frame-arguments none", ignoreFailures: true }
     ]
+};
+
+const cppvsdbgConfigTemplate = {
+    name: "(cppvsdbg) ${workspaceFolderBasename} Launch",
+    type: "cppvsdbg",
+    request: "launch",
+    program: "${workspaceFolder}/your_executable",
+    cwd: "${workspaceFolder}/your_build_directory",
+    args: [] as string[],
+    stopAtEntry: false,
+    console: "integratedTerminal",
+    environment: [] as string[]
 };
 
 export class LaunchConfigurator {
@@ -47,8 +63,8 @@ export class LaunchConfigurator {
     }
 
     async makeLaunchFile(): Promise<boolean> {
-        if (process.platform === "win32") {
-            vscode.window.showInformationMessage("This function cannot be used for Windows as a target platform. Generating configurations for debugging is only possible for use on Linux.", { modal: true });
+        if (process.platform === "darwin") {
+            vscode.window.showInformationMessage("This function cannot be used for macOS as a target platform. Generating configurations for debugging is only possible for use on Linux or Windows.", { modal: true });
             return false;
         }
 
@@ -81,6 +97,8 @@ export class LaunchConfigurator {
             execFile = selection;
         }
 
+        const cwd = relativizePath(execFile, projectRootDir);
+        
         const stopAtEntrySelection = await vscode.window.showQuickPick(["yes", "no"], {
             placeHolder: "Automatically break on main?"
         });
@@ -120,13 +138,14 @@ export class LaunchConfigurator {
 
         const debugConfig = {
             ...debugConfigTemplate,
-            stopAtEntry: stopAtEntrySelection === "yes",
+            cwd: cwd,
+            ... (!windowsPlatform ? { stopAtEntry: stopAtEntrySelection === "yes" } : {}),
             args,
-            program: execFile?.split(/[\\/]/g).join(posix.sep),
+            program: [cwd, parse(execFile).base].join(posix.sep),
             environment: newEnvironment
         };
 
-        debugConfig.name = execFile === "" ? "Launch_template" : `(gdb-oneapi) ${parse(execFile).base} Launch`;
+        debugConfig.name = execFile === "" ? "Launch_template" : `(${OneApiDebuggerName}) ${parse(execFile).base} ${windowsPlatform ? "Attach" : "Launch"}`;
 
         await this.addTasksToLaunchConfig(debugConfig);
 
@@ -143,6 +162,32 @@ export class LaunchConfigurator {
             return false;
         }
 
+        if (windowsPlatform) {
+            const cppvsdbgDebugConfig = {
+                ...cppvsdbgConfigTemplate,
+                cwd: cwd,
+                program: [cwd, parse(execFile).base].join(posix.sep),
+                gdboneapiConfig: debugConfig.name
+            };
+
+            cppvsdbgDebugConfig.name = execFile === "" ? "Launch_cppvsdbg_template" : `(cppvsdbg) ${parse(execFile).base} Launch`;
+            const isUniqCppvsdbg = await this.checkLaunchItem(configurations, cppvsdbgDebugConfig);
+
+            if (isUniqCppvsdbg) {
+                configurations.push(cppvsdbgDebugConfig);
+                await launchConfig.update("configurations", configurations, false);
+                vscode.window.showInformationMessage(`Launch configuration "${cppvsdbgDebugConfig.name}" for "${cppvsdbgDebugConfig.program || "empty path"}" was added`);
+            } else {
+                const index = configurations.indexOf(debugConfig);
+
+                if (index !== -1) {
+                    configurations.splice(index, 1);
+                    await launchConfig.update("configurations", configurations, false);
+                }
+                vscode.window.showInformationMessage(`Launch configuration "${cppvsdbgDebugConfig.name}" for "${cppvsdbgDebugConfig.program || "empty path"}" was skipped as duplicate`);
+                return false;
+            }
+        }
         return true;
     }
 
@@ -162,7 +207,7 @@ export class LaunchConfigurator {
             const configs = launchConfig.configurations;
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            if (configs.some((cfg: any) => cfg.type === "cppdbg" && cfg.miDebuggerPath === "gdb-oneapi")) {
+            if (configs.some((cfg: any) => cfg.type === "cppdbg" && cfg.miDebuggerPath === OneApiDebuggerName)) {
                 return true;
             }
         }
@@ -193,13 +238,13 @@ export class LaunchConfigurator {
             let selection;
 
             if (paths.length === 0) {
-                selection = await vscode.window.showWarningMessage("gdb-oneapi not found.", disable_ntf, close);
+                selection = await vscode.window.showWarningMessage(`${OneApiDebuggerName} not found.`, disable_ntf, close);
 
             } else if (paths.length === 1) {
-                selection = await vscode.window.showInformationMessage(`gdb-oneapi found at: ${paths[0]}`, disable_ntf, close);
+                selection = await vscode.window.showInformationMessage(`${OneApiDebuggerName} found at: ${paths[0]}`, disable_ntf, close);
 
             } else {
-                selection = await vscode.window.showInformationMessage(`gdb-oneapi found at multiple locations:
+                selection = await vscode.window.showInformationMessage(`${OneApiDebuggerName} found at multiple locations:
                                                         \n${paths.map((path, index) => `${index + 1}. ${path}`).join("\n")}
                                                         \nThe first one will be used: ${paths[0]}`, { modal: true }, disable_ntf);
             }
@@ -207,8 +252,8 @@ export class LaunchConfigurator {
                 const configuration = vscode.workspace.getConfiguration("intelOneAPI.debug");
 
                 configuration.update("DISABLE_ONEAPI_GDB_PATH_NOTIFICATION", true, vscode.ConfigurationTarget.Global)
-                    .then(() => vscode.window.showInformationMessage("gdb-oneapi check is disabled."),
-                        (error) => vscode.window.showErrorMessage(`Error disabling gdb-oneapi check notification: : ${error}`));
+                    .then(() => vscode.window.showInformationMessage(`${OneApiDebuggerName} check is disabled.`),
+                        (error) => vscode.window.showErrorMessage(`Error disabling ${OneApiDebuggerName} check notification: : ${error}`));
             }
         }
     }
@@ -228,29 +273,38 @@ export class LaunchConfigurator {
     private getGdbPaths(): string[] {
         try {
             const command = process.platform === "win32" ? "where" : "which -a ";
-            const result = execSync(`${command} gdb-oneapi`, { encoding: "utf8" });
+            const result = execSync(`${command} ${OneApiDebuggerName}`, { encoding: "utf8" });
+            
             return result.split("\n").filter(path => path);
         } catch (error) {
             return [];
         }
     }
 
-    private async checkLaunchItem(listItems: { label: string }[], newItem: any): Promise<boolean> {
-        if (listItems.length === 0) return true; // for tests
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private async checkLaunchItem(listItems: { name: string }[], newItem: any): Promise<boolean> {
+        if (listItems.length === 0) { 
+            return true;
+        }
 
-        const existItem = listItems.find(item => item.label === newItem.label);
+        const existItem = listItems.find(item => item.name === newItem.name);
+
         if (existItem) {
             const selection = await vscode.window.showQuickPick(["Cancel", "Rename configuration"], {
-                placeHolder: "A debug launch configuration already exists with this name. Do you want to rename this configuration or cancel?"
+                placeHolder: `${newItem.name} - A debug launch configuration already exists with this name. Do you want to rename this configuration or cancel?`
             });
 
-            if (!selection || selection === "Cancel") return false;
+            if (!selection || selection === "Cancel") {
+                return false;
+            }
 
             const inputName = await vscode.window.showInputBox({
                 placeHolder: "Please provide new configuration name:"
             });
 
-            if (!inputName) return false;
+            if (!inputName) {
+                return false;
+            }
             newItem.name = inputName;
         }
         return true;
@@ -290,12 +344,12 @@ export class LaunchConfigurator {
     private async findExecutables(projectRootDir: string): Promise<string[]> {
         try {
             const cmd = process.platform === "win32"
-                ? `pwsh -command "Get-ChildItem '${projectRootDir}' -recurse -Depth 3 -include '*.exe' -Name | ForEach-Object -Process {$execPath='${projectRootDir}' +'\\'+ $_;echo $execPath}"`
+                ? `powershell -command "Get-ChildItem '${projectRootDir}' -recurse -Depth 3 -include '*.exe' -Name | ForEach-Object -Process {$execPath='${projectRootDir}' +'\\'+ $_;echo $execPath}"`
                 : `find ${projectRootDir} -maxdepth 3 -exec file {} \\; | grep -i elf | cut -f1 -d ':'`;
             const pathsToExecutables = execSync(cmd).toString().split("\n").filter(path => path);
             return pathsToExecutables.map(onePath => posix.normalize(onePath.replace("\r", "")).split(/[\\/]/g).join(posix.sep));
         } catch (error) {
-            console.error(error);
+            log.error("An error occurred:", error);
             return [];
         }
     }
@@ -313,4 +367,19 @@ async function getWorkspaceFolder(): Promise<vscode.WorkspaceFolder | undefined>
         return undefined; // for unit tests
     }
     return selection;
+}
+
+function relativizePath(absolutePath: string, cwd: string, placeholder: string = "${workspaceFolder}"): string {
+    const normalizedAbsolute = absolutePath.split(/[\\/]/g).join(posix.sep);
+    const normalizedCwd = cwd.split(/[\\/]/g).join(posix.sep);
+
+    if (normalizedAbsolute.startsWith(normalizedCwd)) {
+        const remainder = normalizedAbsolute.slice(normalizedCwd.length);
+        const trimmed = remainder.startsWith(posix.sep) ? remainder.slice(1) : remainder;
+
+        return `${placeholder}${posix.sep}${posix.dirname(trimmed)}`;
+    }
+
+    // If cwd is not a prefix, return as-is (or throw, depending on your needs)
+    return normalizedCwd;
 }

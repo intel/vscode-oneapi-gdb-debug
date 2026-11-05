@@ -124,7 +124,7 @@ export class SIMDWatchViewProvider implements WebviewViewProvider {
     }
 
     public setErrorView() {
-        this._view.webview.html = this.htmlStart + "Error occured while getting devices info" + this.htmlEnd;
+        this._view.webview.html = this.htmlStart + "Error occurred while getting devices info" + this.htmlEnd;
     }
 
     public showExpInput() {

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 import * as vscode from "vscode";
+import { log } from "../ExtensionLogger";
 
 export function getNonce() {
     let text = "";
@@ -29,7 +30,7 @@ export async function checkGbdOneapiSession(): Promise<vscode.DebugSession | und
                 return session;
             }
         } catch (error) {
-            console.error("Failed to evaluate expression:", error);
+            log.error("Failed to evaluate expression:", error);
 
             // If it's not the last attempt, wait for a second before retrying
             if (i < 2) {

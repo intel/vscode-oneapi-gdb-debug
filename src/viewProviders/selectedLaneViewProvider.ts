@@ -12,6 +12,7 @@ import {
     WebviewViewResolveContext,
 } from "vscode";
 import { CurrentThread } from "../SimdProvider";
+import { log } from "../ExtensionLogger";
 
 export class SelectedLaneViewProvider implements WebviewViewProvider {
     public static readonly viewType = "intelOneAPI.debug.selectedLane";
@@ -86,16 +87,16 @@ export class SelectedLaneViewProvider implements WebviewViewProvider {
         try {
             this._view.webview.html = this.htmlStart + "<h4></h4>" + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
 
     }
 
     public async setErrorView(errMsg: string) {
         try {
-            this._view.webview.html = this.htmlStart + "Error occured while getting Selected Lane Info: " + errMsg + this.htmlEnd;
+            this._view.webview.html = this.htmlStart + "Error occurred while getting Selected Lane Info: " + errMsg + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 
@@ -124,7 +125,7 @@ export class SelectedLaneViewProvider implements WebviewViewProvider {
         try {
             this._view.webview.html = this.htmlStart + table + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 }

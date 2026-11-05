@@ -20,6 +20,7 @@ import { SelectedLaneViewProvider } from "./selectedLaneViewProvider";
 import { getNonce } from "./utils";
 import { Filter } from "../SimdProvider";
 import { FilterHelpWebview } from "./filterHelpViewProvider";
+import { log } from "../ExtensionLogger";
 
 
 enum ViewState {
@@ -305,15 +306,15 @@ export class SIMDViewProvider implements WebviewViewProvider {
             });
 
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 
     public async setErrorView(errMsg: string) {
         try {
-            this._view.webview.html = this.htmlStart + "Error occured while getting SIMD Lanes Info:" + errMsg + this.htmlEnd;
+            this._view.webview.html = this.htmlStart + "Error occurred while getting SIMD Lanes Info:" + errMsg + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 
@@ -335,7 +336,7 @@ export class SIMDViewProvider implements WebviewViewProvider {
             this._currentThread = currentThread;
             this._view.webview.html = this.htmlStart + await this.getThreadsView(masks, currentThread) + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 

@@ -5,6 +5,7 @@
 
 "use strict";
 import * as vscode from "vscode";
+import { log } from "./ExtensionLogger";
 
 export class SchedulerLocking {
 
@@ -63,7 +64,7 @@ export class SchedulerLocking {
 
             return result.result;
         } catch (error) {
-            console.error(`Error sending command '-exec ${command}':`, error);
+            log.error(`Error sending command '-exec ${command}':`, error);
             throw error;
         }
     }
@@ -103,7 +104,7 @@ export class SchedulerLocking {
             if ((error as Error).message.includes("Unable to perform this action because the process is running")) {
                 this.schedulerStatusBarItem.hide();
             } else {
-                console.error("Error getting scheduler-locking state:", error);
+                log.error("Error getting scheduler-locking state:", error);
             }
             return null;
         }

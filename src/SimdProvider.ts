@@ -26,6 +26,9 @@ import { DebugProtocol } from "@vscode/debugprotocol";
 import { SIMDWatchProvider } from "./SimdWatchProvider";
 import { DeviceViewProvider } from "./viewProviders/deviceViewProvider";
 import { SIMDViewProvider } from "./viewProviders/SIMDViewProvider";
+import { DebugSessionManager } from "./DebugSessionManager";
+import { log } from "./ExtensionLogger";
+import { OneApiDebuggerName } from "./Consts";
 
 interface ThreadInfo {
     index: number;
@@ -86,6 +89,7 @@ export class SimdProvider {
     private _showActiveThreadsOnly: boolean | undefined;
     private _globalCurrentThread!: number;
     private _filter: Filter | undefined;
+    private _sessionManager: DebugSessionManager | undefined;
 
     public get filter(): Filter | undefined {
         return this._filter;
@@ -128,6 +132,7 @@ export class SimdProvider {
         private simdViewProvider: SIMDViewProvider,
         private deviceViewProvider: DeviceViewProvider,
         private simdWatchProvider: SIMDWatchProvider,
+        private sessionManager: DebugSessionManager | undefined,
     ) {
 
         context.subscriptions.push(debug.registerDebugAdapterTrackerFactory("cppdbg", new SimdDebugAdapterProviderFactory(this, simdWatchProvider)));
@@ -154,7 +159,7 @@ export class SimdProvider {
 
         //We need to test if multi debug sessions get affected by this, we might need to initialize multiple instances of this object :/
         context.subscriptions.push(debug.onDidTerminateDebugSession(session => {
-            console.log("Debug Session " + session.id + " terminated");
+            log.info("Debug Session " + session.id + " terminated");
             commands.executeCommand("setContext", "schedulerLockingReady", false);
             commands.executeCommand("intelOneAPI.schedulerLockingStatusBarRefresh");
             commands.executeCommand("setContext", "oneapi:filterActive", false);
@@ -168,6 +173,8 @@ export class SimdProvider {
         context.subscriptions.push(debug.onDidChangeBreakpoints(e => {
             this.simdBreakpointsHandler(e);
         }));
+
+        this._sessionManager = sessionManager;
     }
 
     set threadsInfo(value: ThreadInfo[]) {
@@ -205,7 +212,7 @@ export class SimdProvider {
                     { location: { viewId: "intelOneAPI.debug.selectedLane" } },
                     async() => {
                         try {
-                            const session = debug.activeDebugSession;
+                            const session = this._sessionManager ? this._sessionManager.activeSessions.find(s => s.configuration.miDebuggerPath === OneApiDebuggerName) : debug.activeDebugSession;
 
                             if (!session) {
                                 return;
@@ -233,7 +240,7 @@ export class SimdProvider {
                             // Parse out threads/masks if evalResult is not "void".
                             // But we won't return early if it *is* "void."
                             const masks: Emask[] = [];
-
+                            
                             if (evalResult.result !== "void") {
                                 // Attempt to extract thread info from the gdb output
                                 const allThreads = evalResult.result.match(/\{id=\d+.*\}/g);
@@ -295,12 +302,8 @@ export class SimdProvider {
                             this.findAndAddSimdBreakPoints();
                         } catch (error) {
                             this.simdViewProvider.waitForViewToBecomeVisible(() => {
-                                // Display error message in panel
-                                if (error instanceof Error) {
-                                    this.simdViewProvider.setErrorView(error.message);
-                                } else {
-                                    this.simdViewProvider.setErrorView(String(error));
-                                }
+                                log.error("Failed to get SIMD lanes info:", error);
+                                this.simdViewProvider.setView([], undefined);
                             });
                         }
                     }
@@ -617,7 +620,7 @@ class SimdDebugAdapterProviderFactory implements DebugAdapterTrackerFactory {
     ) { }
 
     public createDebugAdapterTracker(session: DebugSession): ProviderResult<DebugAdapterTracker> {
-        console.log("starting session" + session.id + session.type);
+        log.info(`starting session ${session.id} ${session.type}`);
         return new SimdDebugAdapterProvider(this.simdtracker, this.simdWatchProvider);
     }
 

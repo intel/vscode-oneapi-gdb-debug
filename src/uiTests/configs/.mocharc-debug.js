@@ -31,9 +31,9 @@ module.exports = {
     // grep: /SIMD lane conditional breakpoint \[SimdGui\] \[Selected Lane Section\]/,
     reporter: "mocha-multi-reporters",
     reporterOptions: {
-        "reporterEnabled": "spec, mocha-junit-reporter",
-        "mochaJunitReporterReporterOptions": {
-            "mochaFile": "vsCodeUiTestResults.xml"
+        "reporterEnabled": "spec, xunit",
+        "xunitReporterOptions": {
+            "output": "vsCodeUiTestResults.xml"
         }
     }
 }

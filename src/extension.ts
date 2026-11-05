@@ -15,7 +15,10 @@ import { SelectedLaneViewProvider } from "./viewProviders/selectedLaneViewProvid
 import { SIMDWatchViewProvider } from "./viewProviders/SIMDWatchViewProvider";
 import { SchedulerLocking } from "./SchedulerLocking";
 import { SyscheckViewProvider } from "./viewProviders/syschecksTreeViewProvider";
-
+import { CppvsdbgDebugAdapterTrackerFactory } from "./DebugAdapterTracker";
+import { DebugSessionManager } from "./DebugSessionManager";
+import { GdbOneApiDebugConfigurationProvider } from "./DebugConfigurationProvider";
+import { log } from "./ExtensionLogger";
 
 
 function checkExtensionsConflict() {
@@ -56,7 +59,7 @@ function checkExtensionsConflict() {
     }
 }
 
- 
+
 export function activate(context: vscode.ExtensionContext): void {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const schedulerLocking = new SchedulerLocking(context);
@@ -95,8 +98,8 @@ export function activate(context: vscode.ExtensionContext): void {
     // Checking for outdated versions of extensions in the VS Code environment
     checkExtensionsConflict();
 
-    if (process.platform !== "linux") {
-        vscode.window.showWarningMessage("The Windows and macOS operating systems are not currently supported by the \"GDB GPU Support for Intel® oneAPI Toolkits\" extension. Debugging remote Linux systems from a Windows and macOS host is supported when using the various Microsoft \"Remote\" extensions.");
+    if (process.platform !== "linux" && process.platform !== "win32") {
+        vscode.window.showWarningMessage("The macOS operating system is not currently supported by the \"GDB GPU Support for Intel® oneAPI Toolkits\" extension. Debugging remote Linux or Windows systems from macOS host is supported when using the various Microsoft \"Remote\" extensions.");
     }
 
     const simdWatchViewProvider = new SIMDWatchViewProvider(context.extensionUri, context);
@@ -145,8 +148,42 @@ export function activate(context: vscode.ExtensionContext): void {
         }
     }));
 
-    context.subscriptions.push(simdViewDisposable);
+    let sessionManager: DebugSessionManager | undefined;
+    let disableVerboseLoggingCallback = () => {
+        log.dispose();
+        vscode.window.showInformationMessage("Verbose logging has been disabled");
+    };
+    let enableVerboseLoggingCallback = (message?: string) => {
+        const logWindowName = context.extension.packageJSON.name;
 
+        log.init(logWindowName);
+        vscode.window.showInformationMessage(`Verbose logging has been enabled.\nCheck "Output" -> "${logWindowName}" ${message ? message : ""}`);
+    };
+
+    if (process.platform === "win32") {
+        sessionManager = new DebugSessionManager(context);
+        const gdbOneApiDebugConfigurationProvider = new GdbOneApiDebugConfigurationProvider();
+        const gdbserverVerboseDebug: {value: boolean} = { value: false };
+
+        context.subscriptions.push(...[
+            vscode.debug.registerDebugConfigurationProvider("cppdbg", gdbOneApiDebugConfigurationProvider),
+            vscode.debug.registerDebugAdapterTrackerFactory("cppvsdbg", new CppvsdbgDebugAdapterTrackerFactory(sessionManager, gdbOneApiDebugConfigurationProvider, simdViewProvider, gdbserverVerboseDebug)),
+        ]);
+        disableVerboseLoggingCallback = ((base) => () => {
+            base();
+            gdbserverVerboseDebug.value = false;
+        })(disableVerboseLoggingCallback);
+        enableVerboseLoggingCallback = ((base) => () => {
+            base("and \"Terminal\" -> \"gdbserver-ze\"");
+            gdbserverVerboseDebug.value = true;
+        })(enableVerboseLoggingCallback);
+    }
+
+    context.subscriptions.push(...[
+        vscode.commands.registerCommand("intelOneAPI.logging.disableVerboseLogging", disableVerboseLoggingCallback),
+        vscode.commands.registerCommand("intelOneAPI.logging.enableVerboseLogging", enableVerboseLoggingCallback)
+    ]);
+    context.subscriptions.push(simdViewDisposable);
     const deviceViewProvider = new DeviceViewProvider(context.extensionUri);
     const deviceViewDisposable = vscode.window.registerWebviewViewProvider(
         DeviceViewProvider.viewType,
@@ -155,7 +192,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
     context.subscriptions.push(deviceViewDisposable);
 
-    const simd = new SimdProvider(context, simdViewProvider, deviceViewProvider, simdWatchProvider);
+    const simd = new SimdProvider(context, simdViewProvider, deviceViewProvider, simdWatchProvider, process.platform === "win32" ? sessionManager : undefined);
 
     simd.showActiveThreadsOnly = vscode.workspace.getConfiguration("intelOneAPI.debug").get<boolean>("SHOW_ONLY_ACTIVE");
 
@@ -205,7 +242,7 @@ export function activate(context: vscode.ExtensionContext): void {
         // Make sure we register a serializer in activation event
         vscode.window.registerWebviewPanelSerializer(DebuggerCommandsPanel.viewType, {
             async deserializeWebviewPanel(webviewPanel: vscode.WebviewPanel, state) {
-                console.log(`Got state: ${state}`);
+                log.info(`Got state: ${state}`);
                 // Reset the webview options so we use latest uri for `localResourceRoots`.
                 webviewPanel.webview.options = getWebviewOptions(context.extensionUri);
                 DebuggerCommandsPanel.revive(webviewPanel, context.extensionUri);
@@ -225,4 +262,8 @@ export function activate(context: vscode.ExtensionContext): void {
                 }
             });
     }
+}
+
+export function deactivate() {
+    log.dispose();
 }

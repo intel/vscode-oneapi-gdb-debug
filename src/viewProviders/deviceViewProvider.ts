@@ -13,6 +13,7 @@ import {
 } from "vscode";
 import { Device } from "../SimdProvider";
 import { getNonce } from "./utils";
+import { log } from "../ExtensionLogger";
 
 export class DeviceViewProvider implements WebviewViewProvider {
     public static readonly viewType = "intelOneAPI.debug.deviceView";
@@ -102,16 +103,16 @@ export class DeviceViewProvider implements WebviewViewProvider {
         try {
             this._view.webview.html = this.htmlStart + "<h4></h4>" + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 
     public async setErrorView(errMsg: string) {
 
         try {
-            this._view.webview.html = this.htmlStart + "Error occured while getting devices info: " + errMsg + this.htmlEnd;
+            this._view.webview.html = this.htmlStart + "Error occurred while getting devices info: " + errMsg + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 
@@ -147,7 +148,7 @@ export class DeviceViewProvider implements WebviewViewProvider {
         try {
             this._view.webview.html = this.htmlStart + upd + this.htmlEnd;
         } catch (error) {
-            console.error("An error occurred while setting the view:", error);
+            log.error("An error occurred while setting the view:", error);
         }
     }
 

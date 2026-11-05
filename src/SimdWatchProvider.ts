@@ -7,6 +7,7 @@
 import { ExtensionContext, DebugSession, commands, debug } from "vscode";
 import { SIMDWatchViewProvider } from "./viewProviders/SIMDWatchViewProvider";
 import { parseResultToObject } from "./viewProviders/utils";
+import { log } from "./ExtensionLogger";
 
 export class SIMDWatchProvider {
 
@@ -92,7 +93,7 @@ export class SIMDWatchProvider {
 
             return response.result;
         } catch (error) {
-            console.error(`Error executing request: ${expression}`, error);
+            log.error(`Error executing request: ${expression}`, error);
             throw error;
         }
     }
@@ -129,7 +130,7 @@ export class SIMDWatchProvider {
                 };
             }
         } catch (error) {
-            console.error("Error fetching SIMD execution mask:", error);
+            log.error("Error fetching SIMD execution mask:", error);
             return {
                 result: error,
                 success: false
@@ -168,7 +169,7 @@ export class SIMDWatchProvider {
         const simdWidthReq = await this.getSIMDWidthMask(session);
 
         if (!simdWidthReq.success || !simdWidthReq.mask) {
-            console.error("Failed to fetch SIMD Width Mask");
+            log.error("Failed to fetch SIMD Width Mask");
             return undefined;
         }
 
