@@ -3,15 +3,18 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { ActivityBar, By, DebugConsoleView, DebugView, ExtensionsViewSection, InputBox, Key, Notification, NotificationType, QuickOpenBox, QuickPickItem, Setting, SettingsEditor, SideBarView, StatusBar, TerminalView, TextEditor, VSBrowser, ViewControl, WebDriver, WebElement, Workbench } from "vscode-extension-tester";
+import { ActivityBar, By, DebugConsoleView, DebugView, ExTester, ExtensionsViewSection, InputBox, Key, Notification, NotificationType, QuickOpenBox, QuickPickItem, ReleaseQuality, Setting, SettingsEditor, SideBarView, StatusBar, TerminalView, TextEditor, VSBrowser, ViewControl, WebDriver, WebElement, Workbench } from "vscode-extension-tester";
 import { VSCODE_PATH, TASKS_JSON_PATH, DEFAULT_BREAKPOINT } from "./Consts";
-import { CustomExtensionSection, DebugPane, ExtensionSection, FsOptions, OneApiDebugPaneFrameTitle, TestOptions, VsCodeTask } from "./Types";
+import { CustomExtensionSection, DebugPane, ExtensionSection, FsOptions, NotificationPopup, OneApiDebugPaneFrameTitle, TestOptions, VsCodeTask } from "./Types";
 import { Breakpoint, ConditionalBreakpoint } from "./Debugging/Types";
 import { RemoveAllBreakpoints } from "./Debugging/Debugging";
 import { LoggerAggregator as logger } from "./Logger";
-import { execSync } from "child_process";
+import { exec } from "child_process";
 import { assert } from "chai";
-import { FileExistsAsync, LoadAndParseJsonFile, MkdirAsync, ReadFileAsync, WriteFileAsync } from "./FileSystem";
+import { FileExistsAsync, LoadAndParseJsonFile, MkdirAsync, ReadFileAsync, RmAsync, WriteFileAsync } from "./FileSystem";
+import * as util from "util";
+import * as path from "path";
+import { globSync } from "fs";
 
 type ViewControlName = "Run" | "Extensions";
 type SetInputTextOptions = {
@@ -101,6 +104,7 @@ export async function GetExtensionsSection(sectionName: ExtensionSection): Promi
  */
 export async function CleanUp(): Promise<void> {
     await StopDebugging(false);
+    await Wait(3 * 1000);
     await SetInputText("> Terminal: Kill All Terminals");
     await SetInputText("> Developer: Reload WIndow");
     await Wait(3 * 1000);
@@ -259,7 +263,12 @@ export async function LaunchSequence(options: FsOptions): Promise<void> {
     await InitDefaultEnvironment();
     await AddTask({
         "label": "preTask",
-        "command": "source $ONEAPI_ROOT/setvars.sh --force && mkdir -p build && cd build && cmake .. && make && echo simple preTask",
+        "linux": {
+            "command": "source $ONEAPI_ROOT/setvars.sh --force && mkdir -p build && cd build && cmake .. && make && echo simple preTask",
+        },
+        "windows": {
+            "command": "MSBuild.exe -t:Rebuild -p:Configuration=Debug -p:PlatformToolset=\\\"Intel(R) oneAPI DPC++ Compiler 2026\\\" ; \\\"echo simple preTask\\\""
+        },
         "type": "shell",
         "problemMatcher": []
     }, options);
@@ -268,7 +277,7 @@ export async function LaunchSequence(options: FsOptions): Promise<void> {
         "command": "echo simple postTask",
         "type": "shell"
     }, options);
-    await RunTask("preTask", "[100%] Built target array-transform");
+    await RunTask("preTask", process.platform === "linux" ? "[100%] Built target array-transform" : "Build succeeded.");
     await RemoveAllBreakpoints();
     await SetBreakpoint(DEFAULT_BREAKPOINT);
     await StartDebugging(options);
@@ -406,17 +415,24 @@ export async function GetDebugPane(paneToFind: DebugPane): Promise<WebElement | 
  * @param terminalName Terminal name to get an output from.
  * @returns Teminal output as string
  */
-export async function GetTerminalOutput(terminalName: string): Promise<string | undefined> {
+export async function GetTerminalOutput(terminalName: string | RegExp): Promise<string | undefined> {
     return await Retry(async() => {
         const input = await SetInputText("> Terminal: Switch Active Terminal");
         const qps = await input.getQuickPicks();
 
         for (const qp of qps) {
             const text = await qp.getText();
-
-            if (text.includes(terminalName)) {
-                await qp.select();
-                break;
+            
+            if (terminalName instanceof RegExp) {
+                if (terminalName.test(text)) {
+                    await qp.select();
+                    break;
+                }
+            } else {
+                if (text.includes(terminalName)) {
+                    await qp.select();
+                    break;
+                }
             }
         }
 
@@ -437,21 +453,27 @@ export async function GetTerminalOutput(terminalName: string): Promise<string | 
  */
 export async function EvaluateExpression(expression: string): Promise<string[] | undefined> {
     return await Retry(async() => {
-        await SetInputText("> Debug Console: Focus on Debug Console View");
+        const btn = await new ActivityBar().getViewControl("Run");
+        const debugView = (await btn?.openView()) as DebugView;
+        const watchSection = await debugView.getWatchSection();
+        
         await Wait(2000);
-        const view = new DebugConsoleView();
 
-        if (!view) {throw new Error();}
-        await view.evaluateExpression(expression);
+        if (!watchSection) {throw new Error();}
+        await watchSection.removeAllExpressions();
         await Wait(2000);
-        const lines = (await view.getText()).split("\n");
+        await watchSection.addItem(expression);
+        const items = await watchSection.getVisibleItems();
+        const item = items.pop();
+        const xx = await item?.findElement(By.xpath(".//span[contains(@class, 'value')]"));
+        const text = await xx?.getText();
 
-        if (lines[lines.length - 1] === "Unable to perform this action because the process is running.") {
-            throw new Error("Unable to perform this action because the process is running.");
+        if(text?.includes("not available")) {
+            throw new Error("Expression not available");
         }
-        const index = lines.map((x, i) => x.includes(expression) ? i : -1).filter(i => i !== -1).pop() ?? -1;
 
-        return lines.slice(index + 1);
+        await watchSection.removeAllExpressions();
+        return text ? [text] : undefined;
     }, 60 * 1000);
 }
 
@@ -459,14 +481,24 @@ export async function EvaluateExpression(expression: string): Promise<string[] |
  * Gets debug console output.
  * @returns Debug console output as array of strings.
  */
-export async function GetDebugConsoleOutput(): Promise<string[]> {
+export async function GetDebugConsoleOutput(focusNext?: boolean): Promise<string[]> {
     const lines = await Retry(async() => {
         await SetInputText("> Debug Console: Focus on Debug Console View");
+        if (focusNext) {
+            await SetInputText("> Debug: Focus Next Debug Console");
+            await Wait(2000);
+        }
         await Wait(2000);
         const view = new DebugConsoleView();
 
         if (!view) {throw new Error();}
-        return (await view.getText()).split("\n");
+        const result = (await view.getText()).split("\n");
+
+        if (focusNext) {
+            await SetInputText("> Debug: Focus Next Debug Console");
+            await Wait(2000);
+        }
+        return result;
     }, 60 * 1000);
 
     return lines ?? [];
@@ -494,32 +526,56 @@ export async function CheckIfBreakpointHasBeenSet({ fileName, lineNumber }: Brea
     return matches?.length !== 0;
 }
 
-export async function InstallExtension(id: string, options: TestOptions) {
-    const cmd = `--install-extension ${id}`;
+export async function InstallExtension(id: NotificationPopup, options: TestOptions) {
     let output: string = "";
 
-    if (options.remoteTests) {
-        await (await options.ssh).execCommand(`/home/${options.remoteUser}/.vscode-server/cli/servers/*/server/bin/code-server ${cmd}`, {
-            onStdout: (chunk) => output = chunk.toString(),
-            onStderr: (chunk) => output = chunk.toString(),
-        });
-    } else {
-        output = execSync(`$(which code) ${cmd}`).toString();
+    try {
+        if (options.remoteTests) {
+            await (await options.ssh).execCommand(`/home/${options.remoteUser}/.vscode-server/cli/servers/*/server/bin/code-server --install-extension ${id}`, {
+                onStdout: (chunk) => output += chunk.toString(),
+                onStderr: (chunk) => output += chunk.toString(),
+            });
+        } else {
+            const root = path.join(__dirname, "..", "..", "..");
+            const extest = new ExTester(path.join(root, "test-resources"), ReleaseQuality.Stable, path.join(root, "extensions"));
+
+            await extest.installFromMarketplace(id.id as string, false);
+            output = `Extension '${id.name}' installed successfully.`;
+        }
+    } catch (error) {
+        logger.Error(error);
     }
     logger.Info(output.toString());
 }
 
-export async function UninstallExtension(id: string, options: TestOptions) {
-    const cmd = `--uninstall-extension ${id}`;
+export async function UninstallExtension(id: NotificationPopup, options: TestOptions) {
     let output: string = "";
 
-    if (options.remoteTests) {
-        await (await options.ssh).execCommand(`/home/${options.remoteUser}/.vscode-server/cli/servers/*/server/bin/code-server ${cmd}`, {
-            onStdout: (chunk) => output = chunk.toString(),
-            onStderr: (chunk) => output = chunk.toString(),
-        });
-    } else {
-        output = execSync(`$(which code) ${cmd}`).toString();
+    try {
+        if (options.remoteTests) {
+            await (await options.ssh).execCommand(`/home/${options.remoteUser}/.vscode-server/cli/servers/*/server/bin/code-server --uninstall-extension ${id}`, {
+                onStdout: (chunk) => output += chunk.toString(),
+                onStderr: (chunk) => output += chunk.toString(),
+            });
+        } else {
+            const root = path.join(__dirname, "..", "..", "..");
+            const targetDir = path.join(root, "extensions", `${id.id}*`);
+            const matches = globSync(targetDir);
+
+            await Promise.all(matches.map(async dir => {
+                await RmAsync(dir, { remotePath: false });
+            }));
+
+            const jsonFilePath = path.join(path.join(root, "extensions"), "extensions.json");
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const data = await LoadAndParseJsonFile(jsonFilePath, { remotePath: false }) as Array<any>;
+            const filtered = data.filter(item => item?.identifier?.id !== id.id);
+
+            await WriteFileAsync(jsonFilePath, JSON.stringify(filtered, null, 2), { remotePath: false });
+            output = `Extension '${id.name}' has been removed successfully.`;
+        }
+    } catch (error) {
+        logger.Error(error);
     }
     logger.Info(output.toString());
 }
@@ -585,7 +641,7 @@ export async function PerformContextMenuAction(element: WebElement, action: stri
 
 export async function GetLineNumberWebElement(lineNumber: number) {
     const textEditor = new TextEditor();
-    const lineNumbers = await textEditor.findElements(By.className("line-numbers lh-odd"));
+    const lineNumbers = await textEditor.findElements(By.className(process.platform === "win32" ? "line-numbers" : "line-numbers lh-odd"));
 
     return await (async() => {
         for (const line of lineNumbers) {
@@ -833,11 +889,12 @@ async function RunTask(taskName: string, expectedOutput: string): Promise<void> 
  * @returns Generated configuration name.
  */
 async function GenerateLaunchConfigurations(options: FsOptions): Promise<string> {
+    type config = {miDebuggerPath: string; name: string; type: string};
     const launchJsonPath = `${VSCODE_PATH}/launch.json`;
 
     if (await FileExistsAsync(launchJsonPath, options)) {
-        const launchJson = await LoadAndParseJsonFile<{configurations: {miDebuggerPath: string; name: string}[]}>(launchJsonPath, options);
-        const configurationName = launchJson.configurations[0].name;
+        const launchJson = await LoadAndParseJsonFile<{configurations: config[]}>(launchJsonPath, options);
+        const configurationName: string = process.platform === "win32" ? launchJson.configurations.find(c => c.name.includes("Launch") && c.type === "cppvsdbg")?.name as string : launchJson.configurations[0].name;
 
         return configurationName;
     }
@@ -855,19 +912,43 @@ async function GenerateLaunchConfigurations(options: FsOptions): Promise<string>
     input = await SelectQuickPick("no", input);
     await input.confirm();
     input = await SelectQuickPick("no", input);
-    input = await SelectQuickPick("preTask", input);
+    input = await SelectQuickPick(process.platform === "linux" ? "preTask" : "Skip adding preLaunchTask", input);
     input = await SelectQuickPick("postTask", input);
     try { await input.cancel(); }
     catch { /* empty */ }
     await Wait(2000);
-    const launchJson = await LoadAndParseJsonFile<{configurations: {miDebuggerPath: string; name: string}[]}>(launchJsonPath, options);
+    const launchJson = await LoadAndParseJsonFile<{configurations: {miDebuggerPath: string; name: string; type: string}[]}>(launchJsonPath, options);
 
-    assert.exists(launchJson.configurations[0], "[ERROR] Debug launch configuration hasn't been created!");
+    assert.isAtLeast(launchJson.configurations.length, process.platform === "linux" ? 1 : 2, "[ERROR] Debug launch configuration hasn't been created!");
     logger.Pass("Debug launch configuration has been created and exists in 'launch.json'");
-    launchJson.configurations[0].miDebuggerPath = "${env:ONEAPI_ROOT}/debugger/latest/bin/gdb-oneapi";
-    const configurationName: string = launchJson.configurations[0].name;
+    if (process.platform === "linux") {
+        launchJson.configurations[0].miDebuggerPath = "${env:ONEAPI_ROOT}/debugger/latest/bin/gdb-oneapi";
+    }
+    const configurationName: string = process.platform === "win32" ? launchJson.configurations.find(c => c.name.includes("Launch") && c.type === "cppvsdbg")?.name as string : launchJson.configurations[0].name;
 
     await WriteFileAsync(launchJsonPath, JSON.stringify(launchJson), options);
 
     return configurationName;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function ProcessStart(command: string): Promise<string | undefined | unknown | any> {
+    let result: string | undefined | unknown;
+    const execAsync = util.promisify(exec);
+
+    logger.Info(`Perform '${command}' command`);
+    try {
+        const { stdout } = await execAsync(command);
+
+        result = stdout;
+    } catch (e) {
+        result = e;
+        logger.Error(e);
+    }
+
+    return result;
+}
+
+export function Range(start: number, end: number) {
+    return Array.from({ length: (end - start) }, (v, k) => k + start);
 }

@@ -13,6 +13,7 @@
 			"args": [
 				"--extensionDevelopmentPath=${workspaceFolder}"
 			],
+			"preLaunchTask": "npm: compile",
 			"outFiles": [
 				"${workspaceFolder}/out/**/*.js"
 			],
@@ -35,7 +36,13 @@
 			"name": "DebugVsCodeUiTests",
 			"type": "node",
 			"request": "launch",
-			"program": "${workspaceFolder}/node_modules/.bin/extest",
+			"program": "${workspaceFolder}/node_modules/vscode-extension-tester/out/cli.js",
+			"cwd": "${workspaceFolder}",
+			"preLaunchTask": "npm: compile",
+			"outFiles": [
+				"${workspaceFolder}/out/**/*.js"
+			],
+			"autoAttachChildProcesses": false,
 			"args": [
 				"setup-and-run",
 				"${workspaceFolder}/out/uiTests/main.js",
@@ -47,6 +54,8 @@
 				"{\"useYarn\":false}",
 				"-c",
 				"1.138.0",
+				"-e",
+				"extensions"
 			],
 			"env": {
 				"DISPLAY": ""

@@ -5,3 +5,4 @@ test-resources/
 *.vsix
 .vscode
 .@vscode/test-electron
+extensions

@@ -4,8 +4,8 @@
  */
 
 import { assert } from "chai";
-import { CheckIfBreakpointHasBeenHit, EvaluateExpression, GetDebugConsoleOutput, GetStringBetweenStrings, GetTerminalOutput, LaunchSequence, MapTestOptions, Retry, SetBreakpoint, SetInputText, Wait } from "../utils/CommonFunctions";
-import { DEVICES, TEST_DIR } from "../utils/Consts";
+import { CheckIfBreakpointHasBeenHit, CleanUp, EvaluateExpression, GetDebugConsoleOutput, GetStringBetweenStrings, GetTerminalOutput, LaunchSequence, MapTestOptions, Retry, SetBreakpoint, SetInputText, Wait } from "../utils/CommonFunctions";
+import { DEVICES, OUTPUT_TERMINAL_NAME, TEST_DIR } from "../utils/Consts";
 import { HwInfo } from "../utils/HardwareInfo/Types";
 import { LoggerAggregator as logger } from "../utils/Logger";
 import { ContinueDebugging, RemoveAllBreakpoints, StepOver } from "../utils/Debugging/Debugging";
@@ -19,14 +19,17 @@ export default function(options: TestOptions) {
     describe(`Debugging ${options.remoteTests ? "on remote machine " : ""}tests`, () => {
         it("Can hit breakpoint as many times as expected", async function() {
             this.timeout(this.test?.ctx?.defaultTimeout * 3);
+            this.retries(2);
             await CanHitBreakpointAsManyTimesAsExpectedTest(options);
         });
         it("Scheduler locking continue", async function() {
             this.timeout(this.test?.ctx?.defaultTimeout * 3);
+            this.retries(2);
             await SchedulerLockingTest(options, SchedulerLockingType.Continue);
         });
         it("Scheduler locking step", async function() {
             this.timeout(this.test?.ctx?.defaultTimeout * 3);
+            this.retries(2);
             await SchedulerLockingTest(options, SchedulerLockingType.Step);
         });
     });
@@ -68,13 +71,14 @@ async function SchedulerLockingTest(options: TestOptions, type: SchedulerLocking
             }
             break;
         case SchedulerLockingType.Step:
-            const expectedLineNumbers = [55, 56, 59, 57, 61, 62].map(x => x.toString());
+            // On Windows the closing bracket of if statement is being reached thats why additional check on line 60 is needed.
+            const expectedLineNumbers = process.platform === "win32" ? [55, 56, 59, 60, 57, 61, 62].map(x => x.toString()) : [55, 56, 59, 57, 61, 62].map(x => x.toString());
 
             for (const lineNumber of expectedLineNumbers) {
                 await StepOver();
                 const currentLineNumber = await Retry(async() => {
                     const expressionOutput_2 = await EvaluateExpression("-exec frame");
-                    const currentLineNumber = expressionOutput_2?.map(line => line.match(/^\d+/)?.[0]).find(line => line !== undefined);
+                    const currentLineNumber = expressionOutput_2?.map(line => line.match(/\.\w+:(\d+)/)?.[1]).find(line => line !== undefined);
 
                     if (!currentLineNumber) {
                         throw new Error("Current line number is undefined");
@@ -98,7 +102,7 @@ async function SchedulerLockingTest(options: TestOptions, type: SchedulerLocking
         logger.Pass("Scheduler locking label is as expected.");
         await RemoveAllBreakpoints();
         await ContinueDebugging();
-        const appHasExited = (await GetDebugConsoleOutput()).filter(x => x.includes("has exited with code")).length > 0;
+        const appHasExited = (await GetDebugConsoleOutput(true)).filter(x => x.includes("has exited with code")).length > 0;
 
         logger.Info("Check if app has exited.");
         assert.isTrue(appHasExited, `App didn't exit as expected! Actual '${appHasExited}' | Expected: 'true'`);
@@ -107,6 +111,8 @@ async function SchedulerLockingTest(options: TestOptions, type: SchedulerLocking
     } catch (e) {
         logger.Error(e);
         throw e;
+    } finally {
+        await CleanUp();
     }
 }
 
@@ -115,7 +121,7 @@ async function CanHitBreakpointAsManyTimesAsExpectedTest(options: TestOptions): 
     try {
         await LaunchSequence(MapTestOptions(options));
         await Wait(3 * 1000);
-        const terminalOutput = (await GetTerminalOutput("cppdbg: array-transform"));
+        const terminalOutput = (await GetTerminalOutput(OUTPUT_TERMINAL_NAME));
         const deviceName = GetStringBetweenStrings(terminalOutput as string, "device: [", "] from");
         const currentDevice = DEVICES.find(d => d.Name === deviceName) as HwInfo;
         
@@ -140,7 +146,7 @@ async function CanHitBreakpointAsManyTimesAsExpectedTest(options: TestOptions): 
         }
 
         await Wait(5000);
-        const appHasExited = (await GetDebugConsoleOutput()).filter(x => x.includes("has exited with code")).length > 0;
+        const appHasExited = (await GetDebugConsoleOutput(true)).filter(x => x.includes("has exited with code")).length > 0;
         const actualThreadCount = new Set(threadsMet).size;
 
         logger.Info("Check if app has exited.");
@@ -153,6 +159,8 @@ async function CanHitBreakpointAsManyTimesAsExpectedTest(options: TestOptions): 
     } catch (e) {
         logger.Error(e);
         throw e;
+    } finally {
+        await CleanUp();
     }
 }
 

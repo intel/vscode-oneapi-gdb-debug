@@ -61,7 +61,13 @@ export type NotificationPopup = {
  */
 export type VsCodeTask = {
     label: string;
-    command: string;
+    linux?: {
+        command: string;
+    };
+    windows?: {
+        command: string;
+    };
+    command?: string;
     type: string;
     problemMatcher?: [];
 };

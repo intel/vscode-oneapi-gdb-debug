@@ -13,7 +13,7 @@
         "gdb"
     ],
     "engines": {
-        "vscode": "^1.138.0"
+        "vscode": "^1.146.0"
     },
     "categories": [
         "Other"
@@ -579,40 +579,40 @@
         "lint": "eslint -c eslint.config.mjs --fix ./",
         "package": "vsce package --no-yarn",
         "get-vscode": "extest get-vscode -s test-resources",
-        "prebasic-ui-tests": "yarn run get-vscode -c \"1.138.0\" && extest install-from-marketplace ms-vscode.cmake-tools ms-vscode.cpptools intel-corporation.oneapi-analysis-configurator intel-corporation.oneapi-samples intel-corporation.oneapi-environment-configurator ms-vscode-remote.remote-ssh -s test-resources",
-        "postbasic-ui-tests": "rm -rf /home/$USER/.vscode/extensions/",
-        "basic-ui-tests": "yarn prebasic-ui-tests && extest setup-and-run \"out/uiTests/main.js\" --package_options '{\"useYarn\":false}' -m \"src/uiTests/configs/.mocharc-debug.js\" -s test-resources -c \"1.138.0\" -r $TEST_DIR ; yarn postbasic-ui-tests"
+        "prebasic-ui-tests": "yarn run get-vscode -c \"1.146.0\" && extest install-from-marketplace ms-vscode.cmake-tools ms-vscode.cpptools intel-corporation.oneapi-environment-configurator ms-vscode-remote.remote-ssh -e extensions -s test-resources",
+        "postbasic-ui-tests": "node -e \"require('fs').rmSync('extensions', { recursive: true, force: true })\"",
+        "basic-ui-tests": "yarn prebasic-ui-tests && extest setup-and-run \"out/uiTests/main.js\" --package_options '{\"useYarn\":false}' -m \"src/uiTests/configs/.mocharc-debug.js\" -e extensions -s test-resources -c \"1.146.0\" -r $TEST_DIR -o \"src/uiTests/configs/settings.json\" ; yarn postbasic-ui-tests"
     },
     "devDependencies": {
-        "@eslint/js": "^9.29.0",
-        "@stylistic/eslint-plugin-ts": "^1.4.0",
-        "@types/chai": "^5.2.2",
+        "@eslint/js": "^10.0.1",
+        "@stylistic/eslint-plugin-ts": "^4.4.1",
+        "@types/chai": "^5.2.3",
         "@types/mocha": "^10.0.10",
-        "@types/node": "^24.0.4",
+        "@types/node": "^26.6.6",
         "@types/source-map-support": "^0.5.10",
-        "@types/ssh2": "^1.15.5",
-        "@types/vscode": "^1.138.0",
-        "@typescript-eslint/eslint-plugin": "^8.72.1",
-        "@typescript-eslint/parser": "^8.72.1",
-        "@vscode/test-electron": "^2.5.2",
-        "@vscode/vsce": "^4.1.0",
-        "axios": "^1.20.0",
+        "@types/ssh2": "^1.15.6",
+        "@types/vscode": "^1.146.0",
+        "@typescript-eslint/eslint-plugin": "^8.72.2",
+        "@typescript-eslint/parser": "^8.72.2",
+        "@vscode/test-electron": "^3.1.0",
+        "@vscode/vsce": "^4.1.1",
+        "axios": "^1.21.1",
         "chai": "^6.3.0",
-        "eslint": "^10.14.0",
-        "globals": "^17.12.0",
-        "minimatch": "^11.0.4",
+        "eslint": "^10.15.0",
+        "globals": "^17.14.0",
+        "minimatch": "^11.0.8",
         "mocha": "^12.0.3",
         "mocha-multi-reporters": "^1.5.2",
-        "node-ssh": "^13.2.1",
-        "react": "^19.1.0",
+        "node-ssh": "^14.0.0",
+        "react": "^19.3.1",
         "source-map-support": "^0.5.21",
-        "type-fest": "^4.41.0",
-        "typescript": "^6.0.3",
-        "typescript-eslint": "^8.72.1",
+        "type-fest": "^6.0.0",
+        "typescript": "^7.0.2",
+        "typescript-eslint": "^8.72.2",
         "vscode-extension-tester": "^8.28.1"
     },
     "dependencies": {
-        "@vscode/codicons": "^0.0.36",
+        "@vscode/codicons": "0.0.46-24",
         "@vscode/debugadapter": "^1.68.0",
         "@vscode/debugprotocol": "^1.68.0",
         "@vscode/webview-ui-toolkit": "^1.4.0"

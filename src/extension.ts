@@ -147,7 +147,8 @@ export function activate(context: vscode.ExtensionContext): void {
             simdViewProvider.inactiveLaneSymbol = vscode.workspace.getConfiguration("intelOneAPI.debug").get<string>("INACTIVE_LANE_SYMBOL");
         }
     }));
-
+    
+    log.dispose();
     let sessionManager: DebugSessionManager | undefined;
     let disableVerboseLoggingCallback = () => {
         log.dispose();

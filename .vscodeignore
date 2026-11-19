@@ -1,6 +1,6 @@
 .vscode/**
 .@vscode/test-electron/**
-out/test/**
+out/uiTests/**
 test/**
 src/**
 **/*.map
@@ -11,3 +11,4 @@ test-data/**
 test-resources/**
 .github
 .gitlab-ci.yml
+extensions

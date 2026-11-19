@@ -14,6 +14,8 @@ import { REMOTE_DEBUGGING, REMOTE_HOST, REMOTE_PASS, REMOTE_USER, TEST_DIR } fro
 import { RmAsync } from "./utils/FileSystem";
 import { RemoteTestOptions, TestOptions } from "./utils/Types";
 
+type HookFunction = (this: Mocha.Context, done: Mocha.Done) => void | PromiseLike<unknown>;
+
 install();
 logger.InitLoggers(new ConsoleLogger());
 
@@ -37,6 +39,7 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
     beforeEach(async function() {
         await ChangeLocalVsCodeSettings("debug.toolBarLocation", "docked");
         await ChangeLocalVsCodeSettings("workbench.externalBrowser", "firefox");
+        await ChangeLocalVsCodeSettings("intelOneAPI.debug.DISABLE_ONEAPI_GDB_PATH_NOTIFICATION", true);
 
         if (!testOptions.remoteTests) {
             await VSBrowser.instance.openResources(TEST_DIR);
@@ -48,7 +51,8 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
             "remote.SSH.useLocalServer": false,
             "remote.SSH.connectTimeout": this.defaultTimeout / 1000,
             "remote.SSH.remotePlatform": { [testOptions.remoteHost]: "linux" },
-            "workbench.externalBrowser": "firefox"
+            "workbench.externalBrowser": "firefox",
+            "intelOneAPI.debug.DISABLE_ONEAPI_GDB_PATH_NOTIFICATION": true
         };
 
         for (const [key, value] of Object.entries(settings)) {
@@ -150,14 +154,16 @@ async function CloseBrowser(context: Mocha.Context) {
     await Wait(1000);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const closeHook = (<any>context.test?.parent?.parent)._afterAll[0] as Hook;
+    const fn: HookFunction | undefined = closeHook.fn;
 
-    await Promise.all([closeHook.fn?.call(context, () => {})]);
+    await Promise.all([fn?.call(context, () => {})]);
 }
 
 async function LaunchBrowser(context: Mocha.Context) {
     await Wait(1000);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const before = (<any>context.test?.parent?.parent)._beforeAll[0] as Hook;
+    const fn: HookFunction | undefined = before.fn;
     
-    await Promise.all([before.fn?.call(context, () => {})]);
+    await Promise.all([fn?.call(context, () => {})]);
 }

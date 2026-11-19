@@ -4,7 +4,7 @@
  */
 
 import { RemoveAllBreakpoints, SetConditionalBreakpoint, ContinueDebugging, CheckIfBreakpointConditionHasBeenMet } from "../utils/Debugging/Debugging";
-import { GetRandomInt, LaunchSequence, MapTestOptions, ReplaceStringInFile, SetSettingValue, Wait } from "../utils/CommonFunctions";
+import { CleanUp, GetRandomInt, LaunchSequence, MapTestOptions, ReplaceStringInFile, SetSettingValue, Wait } from "../utils/CommonFunctions";
 import { GetGpuThreads, GetCurrentThread } from "../utils/OneApiGpuThreads/OneApiGpuThreads";
 import { ConditionalBreakpoint, ConditionalBreakpointType } from "../utils/Debugging/Types";
 import { SimdLane, Thread } from "../utils/OneApiGpuThreads/Types";
@@ -53,6 +53,8 @@ async function CheckTargetIdTest(options: TestOptions): Promise<void> {
     } catch (e) {
         logger.Error(e);
         throw e;
+    } finally {
+        await CleanUp();
     }
 }
 
@@ -115,6 +117,8 @@ async function CheckCurrentLaneIndicatorTest(options: TestOptions): Promise<void
     } catch (e) {
         logger.Error(e);
         throw e;
+    } finally {
+        await CleanUp();
     }
 }
 
@@ -172,6 +176,7 @@ async function CheckSimdLaneSymbols(options: TestOptions): Promise<void> {
         logger.Error(e);
         throw e;
     } finally {
+        await CleanUp();
         await ReplaceStringInFile("constexpr size_t length", "constexpr size_t length = 64;", path, fsoptions);
     }
 }

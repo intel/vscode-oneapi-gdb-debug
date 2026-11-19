@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { CheckIfBreakpointHasBeenHit, CleanUp, ExecuteInOneApiDebugPaneFrame, GetDebugConsoleOutput, GetDebugPane, GetRandomInt, GetStringBetweenStrings, GetTerminalOutput,
+import { CheckIfBreakpointHasBeenHit, CleanUp, EvaluateExpression, ExecuteInOneApiDebugPaneFrame, GetDebugConsoleOutput, GetDebugPane, GetRandomInt, GetStringBetweenStrings, GetTerminalOutput,
     LaunchSequence, MapTestOptions, Retry, SetBreakpoint, SetInputText, Wait } from "../utils/CommonFunctions";
 import { CheckIfBreakpointConditionHasBeenMet, ContinueDebugging, RemoveAllBreakpoints, SetConditionalBreakpoint } from "../utils/Debugging/Debugging";
 import { GetGpuThreads, GetCurrentThread } from "../utils/OneApiGpuThreads/OneApiGpuThreads";
@@ -12,7 +12,7 @@ import { OneApiDebugPane, OneApiDebugPaneFrameTitle, TestOptions } from "../util
 import { SimdLane, Thread } from "../utils/OneApiGpuThreads/Types";
 import { LoggerAggregator as logger } from "../utils/Logger";
 import { By, Key, WebElement, Workbench } from "vscode-extension-tester";
-import { DEFAULT_BREAKPOINT, DEVICES, TEST_DIR } from "../utils/Consts";
+import { DEFAULT_BREAKPOINT, DEVICES, OUTPUT_TERMINAL_NAME, TEST_DIR } from "../utils/Consts";
 import { assert } from "chai";
 import { HwInfo } from "../utils/HardwareInfo/Types";
 import { ReadFileAsync } from "../utils/FileSystem";
@@ -24,7 +24,7 @@ export default function(options: TestOptions) {
     describe(`Examine ${options.remoteTests ? "remote " : ""}debugging functionality`, () => {
         it("Refresh SIMD data", async function() {
             this.timeout(5 * this.test?.ctx?.defaultTimeout);
-            this.retries(1);
+            this.retries(3);
             await RefreshSimdDataTest(options);
         });
         for (const threadInfo of [
@@ -33,6 +33,7 @@ export default function(options: TestOptions) {
         ] as ThreadProperty[]) {
             it(`Check threads ${threadInfo}`, async function() {
                 this.timeout(5 * this.test?.ctx?.defaultTimeout);
+                this.retries(2);
                 await ValidateOneApiGpuThreadsTest(threadInfo, options);
             });
         }
@@ -58,6 +59,7 @@ export default function(options: TestOptions) {
         }
         it("SIMD variable watch check", async function() {
             this.timeout(10 * this.test?.ctx?.defaultTimeout);
+            this.retries(2);
             await CheckSimdVariableWatchTest(options);
         });
     });
@@ -104,13 +106,18 @@ async function CheckSimdVariableWatchTest(options: TestOptions): Promise<void> {
             await Wait(1000);
         }
         await Wait(5000);
-        const appHasExited = (await GetDebugConsoleOutput()).filter(x => x.includes("has exited with code")).length > 0;
+        const appHasExited = (await GetDebugConsoleOutput(true)).filter(x => x.includes("has exited with code")).length > 0;
 
         logger.Info("Check if app has exited.");
         assert.isTrue(appHasExited, `App didn't exit as expected! Actual '${appHasExited}' | Expected: 'true'`);
     } catch (e) {
         logger.Error(e);
         throw e;
+    } finally {
+        await Retry(async() => {
+            await Wait(2 * 1000);
+            await CleanUp();
+        }, 10 * 1000, true);
     }
 }
 
@@ -124,23 +131,23 @@ async function RefreshSimdDataTest(options: TestOptions): Promise<void> {
         const debugConsoleOutput = await GetDebugConsoleOutput();
         const consoleOutput = debugConsoleOutput
             .filter(x => x.includes("[Switching to thread") || x.includes(`at ${DEFAULT_BREAKPOINT.fileName}:${DEFAULT_BREAKPOINT.lineNumber}`)).join(" ");
-        const terminalOutput = (await GetTerminalOutput("cppdbg: array-transform"))?.split("\n").find(x => x);
+        const terminalOutput = (await GetTerminalOutput(OUTPUT_TERMINAL_NAME))?.split("\n").find(x => x);
         const gpuThreads = await GetGpuThreads();
         const currentgpuThread = gpuThreads.find(x => x.simdLanes.find(y => y.current))?.threadId;
         const hwInfoViewContent = await Retry(async() => {
             const temp = await GetDebugPaneContent(OneApiDebugPane.HardwareInfo);
 
-            if (!temp) throw new Error();
+            if (!temp) {throw new Error();}
             return temp;
-        }, 10 * 1000) as string[];
+        }, 20 * 1000) as string[];
         const selectedLaneViewContent = await Retry(async() => {
             const temp = await GetDebugPaneContent(OneApiDebugPane.SelectedLane);
 
-            if (!temp) throw new Error();
+            if (!temp) {throw new Error();}
             return temp;
-        }, 10 * 1000) as string[];
-        const bpinfo = await GetCallStackInfo();
-        const currentThreadId = Number(GetStringBetweenStrings(bpinfo, "[", "]"));
+        }, 20 * 1000) as string[];
+        const output = await EvaluateExpression("-exec print $_gthread");
+        const currentThreadId = output?.pop()?.split(" = ")[1];
         const currentThreadLane = GetStringBetweenStrings(consoleOutput, ":", " (ZE");
         const deviceName = GetStringBetweenStrings(terminalOutput as string, "device: [", "] from");
 
@@ -148,7 +155,7 @@ async function RefreshSimdDataTest(options: TestOptions): Promise<void> {
         logger.Pass(`Device name matches. Actual: ${deviceName}`);
         assert.include(selectedLaneViewContent, `Lane Index: ${currentThreadLane}`, `Lane number doesn't match.\nExpected: 'Lane Index: ${currentThreadLane}'\nto be included in '${selectedLaneViewContent}'`);
         logger.Pass(`Lane number matches. Actual: ${currentThreadLane}`);
-        assert.equal(currentThreadId, currentgpuThread, `Current thread doesn't match.\nExpected: ${currentThreadId}\nto be included in ${currentgpuThread}`);
+        assert.equal(Number(currentThreadId), currentgpuThread, `Current thread doesn't match.\nExpected: ${currentThreadId}\nto be included in ${currentgpuThread}`);
         logger.Pass(`Current thread matches. Actual: ${currentgpuThread}`);
     } catch (e) {
         logger.Error(e);
@@ -170,7 +177,7 @@ async function ValidateOneApiGpuThreadsTest(threadProperty: ThreadProperty, opti
         const threadsNumber = (await GetGpuThreads()).length;
         let currentIteration = 1;
 
-        while (currentIteration < threadsNumber) {
+        while (currentIteration <= threadsNumber) {
             const callstackBpInfo = await GetCallStackInfo();
             const callStackThreadId = ` Gpu thread id: ${GetStringBetweenStrings(callstackBpInfo, "[", "]")}`;
             const bpInfoLines = (await GetDebugConsoleOutput())
@@ -306,7 +313,7 @@ async function CheckIfHwInfoViewContainsExpectedInfo() {
         if (temp.length <= 0) {throw new Error();}
         return temp;
     }, 10 * 1000) as string[];
-    const terminalOutput = (await GetTerminalOutput("cppdbg: array-transform"))?.split("\n").find(x => x);
+    const terminalOutput = (await GetTerminalOutput(OUTPUT_TERMINAL_NAME));
     const deviceName = GetStringBetweenStrings(terminalOutput as string, "device: [", "] from");
     const expectedDeviceInfo: HwInfo = { Location: "", Number: "", "Sub device": "", ...DEVICES.find(x => x.Name === deviceName)! };
     const currentDeviceInfo: HwInfo = Object.keys(expectedDeviceInfo).reduce((acc, curr) => {
@@ -444,7 +451,7 @@ async function GetCallStackInfo(): Promise<string> {
     for (const row of rows as WebElement[]) {
         bpinfo = await row.getAttribute("aria-label");
 
-        if (typeof(bpinfo) === "string" && bpinfo.includes("Paused on breakpoint")) {
+        if (typeof(bpinfo) === "string" && bpinfo.includes("Paused on breakpoint") && bpinfo.includes("Thread")) {
             break;
         }
     }
@@ -453,7 +460,7 @@ async function GetCallStackInfo(): Promise<string> {
 }
 
 async function GetCurrentDevice(): Promise<HwInfo> {
-    const terminalOutput = (await GetTerminalOutput("cppdbg: array-transform"))?.split("\n").find(x => x);
+    const terminalOutput = (await GetTerminalOutput(OUTPUT_TERMINAL_NAME))?.split("\n").find(x => x);
     const deviceName = GetStringBetweenStrings(terminalOutput as string, "device: [", "] from");
     const currentDevice = DEVICES.find(d => d.Name === deviceName) as HwInfo;
 

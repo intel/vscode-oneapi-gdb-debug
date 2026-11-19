@@ -53,6 +53,7 @@ export class SyscheckViewProvider implements vscode.TreeDataProvider<Dependency>
     private async createSysReport(): Promise<string | undefined> {
         const rootPath = await this.getDefaultRootPath();
         let output: string | undefined = undefined;
+
         if (rootPath !== undefined) {
             const scriptPath = path.join(
                 rootPath,
@@ -61,16 +62,16 @@ export class SyscheckViewProvider implements vscode.TreeDataProvider<Dependency>
                 "etc",
                 "debugger",
                 "sys_check",
-                "sys_check.sh"
+                process.platform === "win32" ? "sys_check_win.ps1" : "sys_check.sh"
             );
-            const command = `${scriptPath} -v`;
+            const command = `${process.platform === "win32" ? `powershell -ExecutionPolicy Bypass -File "${scriptPath}"` : scriptPath} -v`;
+            
             output = await this.executeCommand(command, "logs");
         } else {
             vscode.window.showErrorMessage(
-                `Root path for Intel oneAPI environment is undefined.\n\n` +
-                `This issue may occur if the Intel oneAPI environment variables are not properly configured.\n\n` +
-                `To resolve this, please use the "Environment Configurator for Intel Software Developer Tools" extension ` +
-                `to set up your environment.`,
+                "Root path for Intel® oneAPI Toolkit (oneAPI Kit) environment is undefined.\n\n" +
+                "This issue may occur if the oneAPI environment variables are not properly configured.\n\n" +
+                "To resolve this, please use the Intel® Software Development Tools to set up your environment.",
                 { modal: true }
             );
             return undefined;

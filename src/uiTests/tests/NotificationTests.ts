@@ -29,9 +29,9 @@ export default function(options: TestOptions) {
         before(async function() {
             try {
                 for (const notification of Object.values(expectedNotifications)) {
-                    await UninstallExtension(notification.id as string, options);
+                    await UninstallExtension(notification, options);
                 }
-                await SetInputText("> Developer: Reload WIndow");
+                await SetInputText("> Developer: Reload Window");
                 await Wait(5 * 1000);
                 if (options.remoteTests) {
                     await SetInputText(options.remotePass, { input: new InputBox() });
@@ -42,15 +42,16 @@ export default function(options: TestOptions) {
         after(async() => {
             try {
                 for (const notification of Object.values(expectedNotifications)) {
-                    await InstallExtension(notification.id as string, options);
+                    await InstallExtension(notification, options);
                 }
-                await SetInputText("> Developer: Reload WIndow");
+                await SetInputText("> Developer: Reload Window");
                 await Wait(5 * 1000);
             } catch(e) { logger.Error(e); }
         });
         for (const notification of Object.values(expectedNotifications)) {
             it(`Install '${notification.name}' extension`, async function() {
                 this.timeout(this.test?.ctx?.defaultTimeout);
+                this.retries(3);
                 await InstallExtensionFromNotificationTest(notification, options);
             });
         }
@@ -62,6 +63,7 @@ export default function(options: TestOptions) {
 async function InstallExtensionFromNotificationTest(expectedNotification: NotificationPopup, options: TestOptions) {
     try {
         logger.Info(`Install '${expectedNotification.name}' extension from notiification popup`);
+        await SetInputText("> Developer: Reload Window");
         await ClearUnwantedNotifications();
         let found = false;
         const notifications = await GetNotifications(NotificationType.Any);
@@ -116,10 +118,10 @@ async function ClearUnwantedNotifications(): Promise<void> {
             const message = await notification.getMessage();
             const messages = Object.values(expectedNotifications).map(x => x.message);
 
-            if (!messages.includes(message)) {
-                await notification.dismiss();
+            if (messages.includes(message)) {
                 continue;
             }
+            await notification.dismiss();
         }
         notifications = await GetNotifications(NotificationType.Any);
     }

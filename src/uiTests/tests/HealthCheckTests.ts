@@ -5,7 +5,7 @@ import { LoggerAggregator as logger } from "../utils/Logger";
 import { assert } from "chai";
 
 export default function(options: TestOptions) {
-    describe.skip("Debugger Health Checks for oneAPI", () => {
+    describe("Debugger Health Checks for oneAPI", () => {
         it("Debugger Health Checks for oneAPI displays expected info", async function() {
             this.timeout(this.test?.ctx?.defaultTimeout * 3);
             await HealthChecksPaneTests(options);

@@ -3,13 +3,11 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { ExecuteInIFrame, GetNotificationActions, GetNotifications, Retry, SetInputText, TakeNotificationAction, Wait } from "../utils/CommonFunctions";
+import { ExecuteInIFrame, GetNotificationActions, GetNotifications, ProcessStart, Retry, SetInputText, TakeNotificationAction, Wait } from "../utils/CommonFunctions";
 import { By, EditorView, NotificationType, Workbench } from "vscode-extension-tester";
 import { LoggerAggregator as logger } from "../utils/Logger";
 import { NotificationPopup, TestOptions } from "../utils/Types";
-import { exec } from "child_process";
 import { assert } from "chai";
-import * as util from "util";
 import axios from "axios";
 import { HttpsProxyAgent } from "https-proxy-agent";
 import { LoadAndParseJsonFile } from "../utils/FileSystem";
@@ -32,6 +30,7 @@ export default function(options: TestOptions) {
 async function CheckOnlineHelpTest(): Promise<void> {
     logger.Info("Check online help page");
     try {
+        const BrowserCheckCommand = process.platform === "linux" ? "ps aux | grep firefox | grep -v grep | wc -l" : "tasklist | findstr firefox.exe | find /c /v \"\"";
         const onlineHelpNotification: NotificationPopup = {
             name: "Online help notification",
             message: "Open online documentation",
@@ -48,7 +47,11 @@ async function CheckOnlineHelpTest(): Promise<void> {
                 const actions = await GetNotificationActions(notification);
 
                 logger.Info("Count firefox processes");
-                const initCount = await ProcessStart("ps aux | grep firefox | wc -l");
+                let initCount: string | { code: number } = await ProcessStart(BrowserCheckCommand);
+
+                if ((initCount as { code: number })?.code !== 0) {
+                    initCount = "0";
+                }
                 const title = await actions[0].getText();
 
                 assert.equal(title, onlineHelpNotification.installButton, `Open button doesn't exists. Actual: '${title}' | Expected: '${onlineHelpNotification.installButton}'`);
@@ -75,14 +78,14 @@ async function CheckOnlineHelpTest(): Promise<void> {
                 await Wait(2 * 1000);
                 await popupOpenButton.click();
                 await Wait(2 * 1000);
-                const currentCount = await ProcessStart("ps aux | grep firefox | wc -l");
+                const currentCount = await ProcessStart(BrowserCheckCommand) as string;
                 const httpsAgent = new HttpsProxyAgent("http://proxy-dmz.intel.com:912");
                 const { status } = await axios.get(link, { httpsAgent: httpsAgent });
 
-                await ProcessStart("pkill -f firefox");
+                await ProcessStart(process.platform === "linux" ? "pkill -f firefox" : "taskkill /IM firefox.exe /F");
                 const message = `Actual: '${Number(currentCount)}' ${Number(currentCount) > Number(initCount) ? ">" : "<"} '${Number(initCount)}' | Expected: '${Number(currentCount)}' > '${Number(initCount)}'`;
 
-                assert.isAbove(Number(currentCount), Number(initCount), `Online documentation hasn't been opened. ${message}`);
+                assert.isAbove(Number(currentCount.trim()), Number((initCount as string).trim()), `Online documentation hasn't been opened. ${message}`);
                 logger.Pass(`Online documentation has been opened. ${message}`);
                 assert.equal(status, 200, `Online documentation responded with '${status}' status code. Actual: ${status} | Expected: 200 | Url: ${link}`);
                 logger.Pass(`Online documentation responded with 200. Actual: ${status} | Expected: 200 | Url: ${link}`);
@@ -133,23 +136,6 @@ async function CheckOfflineHelpPageTest(): Promise<void> {
 }
 
 //#endregion
-
-async function ProcessStart(command: string): Promise<string | undefined | unknown> {
-    let result: string | undefined | unknown;
-    const execAsync = util.promisify(exec);
-
-    logger.Info(`Perform '${command}' command`);
-    try {
-        const { stdout } = await execAsync(command);
-
-        result = stdout;
-    } catch (e) {
-        result = e;
-        logger.Error(e);
-    }
-
-    return result;
-}
 
 function GetAllNestedValues(jsonObject: unknown): string[] {
     if (typeof jsonObject !== "object") {
