@@ -644,6 +644,7 @@ class SimdDebugAdapterProvider implements DebugAdapterTracker {
             case "stopped": {
                 const threadID = e.body?.threadId as number;
 
+                this.handleSIMDBreakpointException(e);
                 this.simdtracker.fetchEMaskForAll(threadID);
                 this.simdtracker.fetchDevicesForAll();
                 this.simdWatchProvider.fetchSimdWatchPanel(threadID);
@@ -654,5 +655,20 @@ class SimdDebugAdapterProvider implements DebugAdapterTracker {
             }
         }
         return;
+    }
+
+    private async handleSIMDBreakpointException(e: DebugProtocol.Event): Promise<void> {
+        const body = e?.body;
+
+        if (!body || body.reason !== "exception") {
+            return;
+        }
+        const text = body.text || body.description || "";
+
+        if (text.includes("Hit breakpoint")) {
+            body.reason = "breakpoint";
+            body.text = undefined;
+            body.description = undefined;
+        }
     }
 }

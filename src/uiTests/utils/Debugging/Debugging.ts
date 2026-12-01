@@ -79,25 +79,21 @@ export async function CheckIfBreakpointConditionHasBeenMet(options: {
 }): Promise<void> {
     const { expectedSimdLaneId, expectedThread, breakpoint } = options;
     const currentThread = await GetCurrentThread() as Thread;
-    const breakpointSignature = expectedSimdLaneId ? await (async() => {
-        const signature = GetStringBetweenStrings(await GetExceptionPopupMessage() as string, "Hit ", " at");
-
-        return `${(signature as string)[0].toUpperCase()}${(signature as string).slice(1)}`;
-    })() : undefined;
+    const exceptionPopupMessage = await GetExceptionPopupMessage();
     const consoleOutput = await GetDebugConsoleOutput();
     const lastBreakpointHit = consoleOutput.join("\n").match(/Thread.*hit.*with SIMD lane.*at.*/gm)?.pop() as string;
     const lastLaneSwitch = consoleOutput.join("\n").match(/\[Switching to thread \d+.\d+:\d+ \([A-Z]* \d+.\d+.\d+.\d+\)]/gm)?.pop() as string;
     const targetIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, "(", ")]");
     const threadIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, ".", ":");
     const laneIdDebugConsole = GetStringBetweenStrings(lastLaneSwitch, ":", " (ZE");
-
-    assert.isTrue([currentThread.targetId, targetIdDebugConsole].every(x => x === expectedThread.targetId) &&
-    lastBreakpointHit.includes(threadIdDebugConsole) &&
-    currentThread.threadId === expectedThread.threadId &&
-    currentThread.location === `${breakpoint.fileName}:${breakpoint.lineNumber}` &&
-    (currentThread.simdLanes.find(x => x.laneId === Number(laneIdDebugConsole)) as SimdLane).current &&
-    expectedSimdLaneId ? currentThread.simdLanes.find(x => x.current)?.laneId === expectedSimdLaneId : true &&
-    expectedSimdLaneId ? lastBreakpointHit.includes(breakpointSignature as string) : true);
+    
+    assert.isUndefined(exceptionPopupMessage, "Exception popup should not be present");
+    assert.isTrue([currentThread.targetId, targetIdDebugConsole].every(x => x === expectedThread.targetId));
+    assert.include(lastBreakpointHit, threadIdDebugConsole);
+    assert.strictEqual(currentThread.threadId, expectedThread.threadId);
+    assert.strictEqual(currentThread.location, `${breakpoint.fileName}:${breakpoint.lineNumber}`);
+    assert.isTrue((currentThread.simdLanes.find(x => x.laneId === Number(laneIdDebugConsole)) as SimdLane).current);
+    if (expectedSimdLaneId) { assert.strictEqual(currentThread.simdLanes.find(x => x.current)?.laneId, expectedSimdLaneId); }
     logger.Pass("Condition has been met");
 }
 

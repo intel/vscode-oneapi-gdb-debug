@@ -1,4 +1,4 @@
-import { DebugAdapterTracker, DebugAdapterTrackerFactory, DebugSession, ProviderResult, FunctionBreakpoint, debug, window, ProgressLocation, Breakpoint, commands, workspace, Progress, DebugConfiguration, Terminal, EventEmitter, Pseudoterminal } from "vscode";
+import { DebugAdapterTracker, DebugAdapterTrackerFactory, DebugSession, ProviderResult, FunctionBreakpoint, debug, window, ProgressLocation, Breakpoint, commands, workspace, Progress, DebugConfiguration, Terminal, EventEmitter, Pseudoterminal, SourceBreakpoint } from "vscode";
 import { ChildProcess, spawn } from "child_process";
 import { DebugSessionManager } from "./DebugSessionManager";
 import { GdbOneApiDebugConfigurationProvider } from "./DebugConfigurationProvider";
@@ -41,6 +41,31 @@ class CppvsdbgDebugAdapterTracker implements DebugAdapterTracker {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     public async onDidSendMessage(message: any) {
         try {
+            if (message.type === "event" && message.event === "output") {
+                const output = message.body?.output || "";
+                const hasExpressionError = output.includes("Breakpoint error: expected an expression");
+
+                if (hasExpressionError) {
+                    for (const bp of debug.breakpoints) {
+                        if (!(bp instanceof SourceBreakpoint)) {
+                            continue;
+                        }
+
+                        const condition = bp.condition || "";
+
+                        if (!condition.includes("-break-insert")) {
+                            continue;
+                        }
+
+                        const fileAndLine = `${bp.location.uri.fsPath}:${bp.location.range.start.line + 1}`;
+
+                        if (output.includes(fileAndLine)) {
+                            message.body.output = undefined;
+                            break;
+                        }
+                    }
+                }
+            }
             if (message.type === "event" && message.event === "process") {
                 this.configurationProvider.debuggedProcess = message.body.systemProcessId;
             }

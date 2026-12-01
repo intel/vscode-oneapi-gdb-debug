@@ -662,7 +662,7 @@ export async function GetExceptionPopupMessage(): Promise<string | undefined> {
 
         assert.notEqual(exceptionPopup, undefined, "Cannot find 'breakpoint hit' exception popup");
         return await exceptionPopup.findElement(By.className("description")).getText();
-    }, 10 * 1000);
+    }, 4 * 1000, false, false);
 }
 
 /**
@@ -760,8 +760,10 @@ export async function InitDefaultEnvironment(): Promise<void> {
 
     await Wait(2 * 1000);
     const notifications = await GetNotifications(NotificationType.Any);
+
     for (const notification of notifications) {
         const message = await notification.getMessage();
+
         if (message.includes("oneAPI environment script was found in the following path")) {
             return;
         }

@@ -35,8 +35,8 @@ export class GdbOneApiDebugConfigurationProvider implements DebugConfigurationPr
                     if (!(bp instanceof SourceBreakpoint)) {
                         continue;
                     }
-                    const toSet = { "text": `break ${bp.location.uri.fsPath}:${bp.location.range.start.line + 1}`, "ignoreFailures": true };
-        
+                    const toSet = { "text": `break ${bp.location.uri.fsPath}:${bp.location.range.start.line + 1}${bp.condition ? ` if ${bp.condition}` : ""}`, "ignoreFailures": true };
+
                     config.setupCommands.push(toSet);
                 }
             }

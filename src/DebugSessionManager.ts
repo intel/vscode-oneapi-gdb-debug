@@ -146,16 +146,32 @@ export class DebugSessionManager {
         return debug.onDidChangeBreakpoints((event) => {
             if (event.removed.length > 0) {
                 event.removed.forEach(async(breakpoint) => {
-                    const session = this._activeSessions.find(s => s.configuration.miDebuggerPath === OneApiDebuggerName);
+                    if (breakpoint instanceof SourceBreakpoint) {
+                        const toRemove = debug.breakpoints.filter((bp): bp is SourceBreakpoint => {
+                            const location = (bp as SourceBreakpoint)?.location;
+
+                            if (!location?.uri || !location?.range) {
+                                return false;
+                            }
+
+                            const isSamePath = location.uri.fsPath === breakpoint.location.uri.fsPath;
+                            const isSameLine = location.range.start.line === breakpoint.location.range.start.line;
+
+                            return isSamePath && isSameLine;
+                        });
+
+                        if (toRemove.length > 0) {
+                            debug.removeBreakpoints(toRemove);
+                        }
+                        const session = this._activeSessions.find(s => s.configuration.miDebuggerPath === OneApiDebuggerName);
     
-                    if (session) {
-                        if (breakpoint instanceof SourceBreakpoint) {
+                        if (session) {
                             const breakpointToRemove = `${breakpoint.location.uri.fsPath}:${breakpoint.location.range.start.line + 1}`;
-    
+
                             log.info(`Removing breakpoint at ${breakpointToRemove}`);
                             try {
                                 const result = await session?.customRequest("evaluate", { expression: `-exec clear ${breakpointToRemove}`, context: "repl" });
-    
+
                                 log.info(`Breakpoint removed: ${result}`);
                             } catch (e) {
                                 log.error(`Failed to remove breakpoint at ${breakpointToRemove}:`, e);
