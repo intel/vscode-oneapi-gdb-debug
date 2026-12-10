@@ -6,7 +6,6 @@
 import {
     CancellationToken,
     Uri,
-    Webview,
     WebviewView,
     WebviewViewProvider,
     WebviewViewResolveContext,
@@ -24,10 +23,6 @@ export class ThreadInfoViewProvider implements WebviewViewProvider {
     private htmlEnd = "";
 
     constructor(private readonly _extensionUri: Uri) {}
-
-    getUri(webview: Webview, extensionUri: Uri, pathList: string[]) {
-        return webview.asWebviewUri(Uri.joinPath(extensionUri, ...pathList));
-    }
 
     public async waitForViewToBecomeVisible(callback: () => void, checkInterval: number = 50) {
         if (this.waitingIntervalId !== undefined) {
@@ -57,25 +52,16 @@ export class ThreadInfoViewProvider implements WebviewViewProvider {
         };
 
         // Set the HTML content that will fill the webview view
-        this.setInitialPageContent(webviewView.webview, this._extensionUri);
+        this.setInitialPageContent();
     }
 
-    private setInitialPageContent(webview: Webview, extensionUri: Uri){
-        const toolkitUri = this.getUri(webview, extensionUri, [
-            "node_modules",
-            "@vscode",
-            "webview-ui-toolkit",
-            "dist",
-            "toolkit.js",
-        ]);
-
+    private setInitialPageContent(){
         this.htmlStart = `
         <!DOCTYPE html>
         <html lang="en">
         <head>
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <script type="module" src="${toolkitUri}"></script>
           <title>Thread Info</title>
         </head>
         <body>`;

@@ -22,7 +22,7 @@ import {
 import { parse } from "path";
 import { buildFilterCommand } from "./buildCommandFunction";
 
-import { DebugProtocol } from "@vscode/debugprotocol";
+import type { DebugProtocol } from "@vscode/debugprotocol";
 import { SIMDWatchProvider } from "./SimdWatchProvider";
 import { DeviceViewProvider } from "./viewProviders/deviceViewProvider";
 import { SIMDViewProvider } from "./viewProviders/SIMDViewProvider";

@@ -160,14 +160,6 @@ export class SIMDViewProvider implements WebviewViewProvider {
         // Use a nonce to only allow a specific script to be run.
         const nonce = getNonce();
 
-        const toolkitUri = this.getUri(webview, this.context.extensionUri, [
-            "node_modules",
-            "@vscode",
-            "webview-ui-toolkit",
-            "dist",
-            "toolkit.js",
-        ]);
-
         this.htmlStart = `
         <!DOCTYPE html>
         <html lang="en">
@@ -180,7 +172,6 @@ export class SIMDViewProvider implements WebviewViewProvider {
             <link href="${styleMainUri}" rel="stylesheet" />
             <link href="${codiconsUri}" rel="stylesheet" />
 
-            <script type="module" src="${toolkitUri}" nonce="${nonce}"></script>
             <title>SIMD Lanes</title>
         </head>
         <body>`;
@@ -316,10 +307,6 @@ export class SIMDViewProvider implements WebviewViewProvider {
         } catch (error) {
             log.error("An error occurred while setting the view:", error);
         }
-    }
-
-    getUri(webview: Webview, extensionUri: Uri, pathList: string[]) {
-        return webview.asWebviewUri(Uri.joinPath(extensionUri, ...pathList));
     }
 
     public async setView(masks: Emask[], currentThread?: CurrentThread) {

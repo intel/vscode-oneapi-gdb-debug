@@ -594,6 +594,7 @@
         "@types/vscode": "^1.146.0",
         "@typescript-eslint/eslint-plugin": "^8.72.2",
         "@typescript-eslint/parser": "^8.72.2",
+        "@vscode/debugprotocol": "^1.68.0",
         "@vscode/test-electron": "^3.1.0",
         "@vscode/vsce": "^4.1.1",
         "axios": "^1.21.1",
@@ -604,7 +605,6 @@
         "mocha": "^12.0.3",
         "mocha-multi-reporters": "^1.5.2",
         "node-ssh": "^14.0.0",
-        "react": "^19.3.1",
         "source-map-support": "^0.5.21",
         "type-fest": "^6.0.0",
         "typescript": "^7.0.2",
@@ -612,10 +612,7 @@
         "vscode-extension-tester": "^8.28.1"
     },
     "dependencies": {
-        "@vscode/codicons": "0.0.46-24",
-        "@vscode/debugadapter": "^1.68.0",
-        "@vscode/debugprotocol": "^1.68.0",
-        "@vscode/webview-ui-toolkit": "^1.4.0"
+        "@vscode/codicons": "0.0.46-24"
     },
     "resolutions": {
         "diff": "^8.0.3",

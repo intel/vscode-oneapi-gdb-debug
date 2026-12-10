@@ -26,10 +26,6 @@ export class DeviceViewProvider implements WebviewViewProvider {
 
     constructor(private readonly _extensionUri: Uri) { }
 
-    getUri(webview: Webview, extensionUri: Uri, pathList: string[]) {
-        return webview.asWebviewUri(Uri.joinPath(extensionUri, ...pathList));
-    }
-
     public async waitForViewToBecomeVisible(callback: () => void, checkInterval: number = 50) {
         if (this.waitingIntervalId !== undefined) {
             clearInterval(this.waitingIntervalId);
@@ -70,14 +66,6 @@ export class DeviceViewProvider implements WebviewViewProvider {
         // Use a nonce to only allow a specific script to be run.
         const nonce = getNonce();
 
-        const toolkitUri = this.getUri(webview, this._extensionUri, [
-            "node_modules",
-            "@vscode",
-            "webview-ui-toolkit",
-            "dist",
-            "toolkit.js",
-        ]);
-
         this.htmlStart = `
         <!DOCTYPE html>
         <html lang="en">
@@ -87,9 +75,8 @@ export class DeviceViewProvider implements WebviewViewProvider {
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
             <link href="${styleVSCodeUri}" rel="stylesheet">
-            <link href="${styleMainUri}" rel="stylesheet
+            <link href="${styleMainUri}" rel="stylesheet">
 
-            <script type="module" src="${toolkitUri}"></script>
             <title>Hardware Info</title>
         </head>
         <body>`;

@@ -3,13 +3,7 @@ This file contains the list of third party software (“third party programs”)
 Third party programs and their corresponding required notices and/or license terms are listed below.
 
 -------------------------------------------------------------
-1. VS Code Debug Protocol and Debug Adapter
-   Copyright (c) Microsoft Corporation
-
-   Webview UI Toolkit for Visual Studio Code
-   Copyright (c) Microsoft Corporation
-
-   vscode-codicons
+1. vscode-codicons
    Copyright (c) Microsoft Corporation
 
 All rights reserved. 

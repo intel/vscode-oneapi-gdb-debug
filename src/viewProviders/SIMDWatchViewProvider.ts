@@ -67,10 +67,6 @@ export class SIMDWatchViewProvider implements WebviewViewProvider {
 
     }
 
-    getUri(webview: Webview, extensionUri: Uri, pathList: string[]) {
-        return webview.asWebviewUri(Uri.joinPath(extensionUri, ...pathList));
-    }
-
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     public async resolveWebviewView(webviewView: WebviewView, context: WebviewViewResolveContext, _token: CancellationToken) {
         this._view = webviewView;
@@ -94,14 +90,6 @@ export class SIMDWatchViewProvider implements WebviewViewProvider {
         // Use a nonce to only allow a specific script to be run.
         const nonce = getNonce();
 
-        const toolkitUri = this.getUri(webview, this._extensionUri, [
-            "node_modules",
-            "@vscode",
-            "webview-ui-toolkit",
-            "dist",
-            "toolkit.js",
-        ]);
-
         this.htmlStart = `
         <!DOCTYPE html>
         <html lang="en">
@@ -113,7 +101,6 @@ export class SIMDWatchViewProvider implements WebviewViewProvider {
             <link href="${styleVSCodeUri}" rel="stylesheet">
             <link href="${styleMainUri}" rel="stylesheet">
 
-            <script type="module" src="${toolkitUri}"></script>
             <title>SIMD Watch</title>
         </head>
         <body>`;
