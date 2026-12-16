@@ -8,13 +8,10 @@ import { Wait, ChangeLocalVsCodeSettings, SetInputText, Retry, GetNotifications,
 import { InputBox, NotificationType, VSBrowser } from "vscode-extension-tester";
 import { install } from "source-map-support";
 import { tests } from "./tests";
-import { Hook } from "mocha";
 import { NodeSSH } from "node-ssh";
 import { REMOTE_DEBUGGING, REMOTE_HOST, REMOTE_PASS, REMOTE_USER, TEST_DIR } from "./utils/Consts";
 import { RmAsync } from "./utils/FileSystem";
 import { RemoteTestOptions, TestOptions } from "./utils/Types";
-
-type HookFunction = (this: Mocha.Context, done: Mocha.Done) => void | PromiseLike<unknown>;
 
 install();
 logger.InitLoggers(new ConsoleLogger());
@@ -40,6 +37,10 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
         await ChangeLocalVsCodeSettings("debug.toolBarLocation", "docked");
         await ChangeLocalVsCodeSettings("workbench.externalBrowser", "firefox");
         await ChangeLocalVsCodeSettings("intelOneAPI.debug.DISABLE_ONEAPI_GDB_PATH_NOTIFICATION", true);
+        await ChangeLocalVsCodeSettings("extensions.allowed", {
+            "intel-corporation": true,
+            "Microsoft": true
+        });
 
         if (!testOptions.remoteTests) {
             await VSBrowser.instance.openResources(TEST_DIR);
@@ -83,8 +84,7 @@ describe("'GDB with GPU Debug Support for Intel® oneAPI Toolkits' extension tes
         firstRun = false;
     });
     afterEach(async function() {
-        await CloseBrowser(this);
-        await LaunchBrowser(this);
+        await VSBrowser.instance.reloadWindow();
         await Wait(2 * 1000);
     });
     before(async function() {
@@ -148,22 +148,4 @@ async function ConnectToRemote(options: RemoteTestOptions, timeout: number) {
     await SetInputText(`${options.remoteUser}@${options.remoteHost}`, { input: input });
     await WaitForInputBox(timeout);
     await SetInputText(options.remotePass, { input: new InputBox() });
-}
-
-async function CloseBrowser(context: Mocha.Context) {
-    await Wait(1000);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const closeHook = (<any>context.test?.parent?.parent)._afterAll[0] as Hook;
-    const fn: HookFunction | undefined = closeHook.fn;
-
-    await Promise.all([fn?.call(context, () => {})]);
-}
-
-async function LaunchBrowser(context: Mocha.Context) {
-    await Wait(1000);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const before = (<any>context.test?.parent?.parent)._beforeAll[0] as Hook;
-    const fn: HookFunction | undefined = before.fn;
-    
-    await Promise.all([fn?.call(context, () => {})]);
 }

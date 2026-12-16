@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { InputBox, Notification, NotificationType } from "vscode-extension-tester";
+import { InputBox, NotificationType } from "vscode-extension-tester";
 import { GetExtensionsSection, GetNotificationActions, GetNotifications, InstallExtension, Retry, SetInputText, TakeNotificationAction, UninstallExtension, Wait, WaitForConnection } from "../utils/CommonFunctions";
 import { LoggerAggregator as logger } from "../utils/Logger";
 import { assert } from "chai";
@@ -64,15 +64,15 @@ async function InstallExtensionFromNotificationTest(expectedNotification: Notifi
     try {
         logger.Info(`Install '${expectedNotification.name}' extension from notiification popup`);
         await SetInputText("> Developer: Reload Window");
-        await ClearUnwantedNotifications();
+        await Wait(5 * 1000);
         let found = false;
         const notifications = await GetNotifications(NotificationType.Any);
 
         for (const notification of notifications) {
-            found = true;
             const message = await notification.getMessage();
 
             if (message === expectedNotification.message) {
+                found = true;
                 const actions = await GetNotificationActions(notification);
                 const title = await actions[0].getText();
 
@@ -93,6 +93,8 @@ async function InstallExtensionFromNotificationTest(expectedNotification: Notifi
                     assert.include(installedExtensions, expectedNotification.name, `Extension: '${expectedNotification.name}' hasn't been installed`);
                     logger.Pass(`Extension: '${expectedNotification.name}' has been installed`);
                 }, 60 * 1000, true);
+            } else if (!Object.values(expectedNotifications).some(x => x.message === message)) {
+                await notification.dismiss();
             }
         }
         if (!found) {throw new Error("Extension hasn't been installed or is already installed");}
@@ -105,24 +107,3 @@ async function InstallExtensionFromNotificationTest(expectedNotification: Notifi
 }
 
 //#endregion
-
-async function ClearUnwantedNotifications(): Promise<void> {
-    logger.Info("Clear unwanted notifications");
-    let notifications = await Retry(async() => {
-        await Wait(2000);
-        return await GetNotifications(NotificationType.Any);
-    }, 20 * 1000) as Notification[];
-
-    while (notifications.length > 2 ) {
-        for (const notification of notifications) {
-            const message = await notification.getMessage();
-            const messages = Object.values(expectedNotifications).map(x => x.message);
-
-            if (messages.includes(message)) {
-                continue;
-            }
-            await notification.dismiss();
-        }
-        notifications = await GetNotifications(NotificationType.Any);
-    }
-}

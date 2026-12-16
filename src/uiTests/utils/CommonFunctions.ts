@@ -11,10 +11,9 @@ import { RemoveAllBreakpoints } from "./Debugging/Debugging";
 import { LoggerAggregator as logger } from "./Logger";
 import { exec } from "child_process";
 import { assert } from "chai";
-import { FileExistsAsync, LoadAndParseJsonFile, MkdirAsync, ReadFileAsync, RmAsync, WriteFileAsync } from "./FileSystem";
+import { FileExistsAsync, LoadAndParseJsonFile, MkdirAsync, ReadFileAsync, WriteFileAsync } from "./FileSystem";
 import * as util from "util";
 import * as path from "path";
-import { globSync } from "fs";
 
 type ViewControlName = "Run" | "Extensions";
 type SetInputTextOptions = {
@@ -36,10 +35,10 @@ export async function Wait(duration: number): Promise<void> {
  * @param fn The function to retry.
  * @param timeout Timeout in milliseconds.
  * @param throwOnTimeout Throws an exception on `timeout` when set to true. Default is `false`.
- * @param echo Prints log messages when set to true. Default is `true`.
+ * @param echo Prints log messages when set to true. Default is `false`.
  * @returns Result of `fn` function.
  */
-export async function Retry<TResult>(fn: () => TResult, timeout: number, throwOnTimeout: boolean = false, echo: boolean = true): Promise<TResult | undefined> {
+export async function Retry<TResult>(fn: () => TResult, timeout: number, throwOnTimeout: boolean = false, echo: boolean = false): Promise<TResult | undefined> {
     const startTime = Date.now();
     let currentTime = startTime;
     let result: TResult | undefined;
@@ -192,11 +191,17 @@ export async function UninstallExtensionViaMarketplace(extensionName: string): P
  */
 export async function GetNotifications(type: NotificationType): Promise<Notification[]> {
     logger.Info(`Get notifications of type '${type}'`);
-    const workbench = new Workbench();
-    const center = await workbench.openNotificationsCenter();
-    const notifications = await center.getNotifications(type);
+    const workbenchCenter = await new Workbench().openNotificationsCenter();
+    const workbenchNotifications = await workbenchCenter.getNotifications(type);
+    const StatusBarCenter = await new StatusBar().openNotificationsCenter();
+    const statusBarNotifications = await StatusBarCenter.getNotifications(type);
+    const results = [...new Map(
+        (await Promise.all(
+            [...workbenchNotifications, ...statusBarNotifications].map(async item => [await item.getMessage(), item] as const)
+        ))
+    ).values()];
 
-    return notifications;
+    return results;
 }
 
 /**
@@ -558,20 +563,19 @@ export async function UninstallExtension(id: NotificationPopup, options: TestOpt
                 onStderr: (chunk) => output += chunk.toString(),
             });
         } else {
-            const root = path.join(__dirname, "..", "..", "..");
-            const targetDir = path.join(root, "extensions", `${id.id}*`);
-            const matches = globSync(targetDir);
+            await Retry(async() => {
+                const section = await GetExtensionsSection("Installed");
+                const element = await section.findElement(By.css(`[data-extension-id="${id.id}"]`));
+                const actions = await element.findElement(By.css("[aria-label=\"Manage\"]"));
 
-            await Promise.all(matches.map(async dir => {
-                await RmAsync(dir, { remotePath: false });
-            }));
+                await Wait(1000);
+                await actions.click();
+                const menu = await actions.getDriver().findElement(By.className("context-view monaco-component monaco-menu-container"));
+                const uninstall = await menu.findElement(By.css("[aria-label=\"Uninstall\"]"));
 
-            const jsonFilePath = path.join(path.join(root, "extensions"), "extensions.json");
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const data = await LoadAndParseJsonFile(jsonFilePath, { remotePath: false }) as Array<any>;
-            const filtered = data.filter(item => item?.identifier?.id !== id.id);
-
-            await WriteFileAsync(jsonFilePath, JSON.stringify(filtered, null, 2), { remotePath: false });
+                await Wait(1000);
+                await uninstall.click();
+            }, 30 * 1000, true, true);
             output = `Extension '${id.name}' has been removed successfully.`;
         }
     } catch (error) {

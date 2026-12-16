@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/vscode-extension-tester/resources/extester.schema.json",
+  "setup": {
+    "vscodeVersion": "latest",
+    "type": "stable",
+    "storage": "test-resources",
+    "extensionsDir": "extensions",
+    "packageOptions": {"useYarn":false},
+    "settings": "src/uiTests/configs/settings.json"
+  },
+  "run": {
+    "testFiles": ["out/uiTests/main.js"],
+    "cleanup": false,
+    "mochaConfig": "src/uiTests/configs/.mocharc-debug.js"
+  }
+}

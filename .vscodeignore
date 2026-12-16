@@ -12,3 +12,7 @@ test-resources/**
 .github
 .gitlab-ci.yml
 extensions
+eslint.config.mjs
+extester.config.json
+.yarn/
+.yarnrc.yml
