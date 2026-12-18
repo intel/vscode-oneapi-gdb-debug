@@ -13,7 +13,7 @@ updates:
     cooldown:
       default-days: 2
     assignees:
-      - "sfblackl-intel"
+      - "abijaz"
     ignore:
       # Must not be newer than engines.vscode, or vsce refuses to package
       # the extension; update it together with engines.vscode.
