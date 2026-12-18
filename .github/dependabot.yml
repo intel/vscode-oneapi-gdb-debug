@@ -1,0 +1,28 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/" # Location of the workflows in .github/workflows
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 2
+  - package-ecosystem: "npm" # npm, Yarn (also Yarn 4) and pnpm
+    directory: "/" # Location of package.json and yarn.lock
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 2
+    assignees:
+      - "sfblackl-intel"
+    ignore:
+      # Must not be newer than engines.vscode, or vsce refuses to package
+      # the extension; update it together with engines.vscode.
+      - dependency-name: "@types/vscode"
+      # Should match the Node.js major of the VS Code Electron runtime.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
