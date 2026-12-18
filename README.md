@@ -8,23 +8,42 @@ additional features of GPU debugging with GDB for Intel® oneAPI toolkits.
 To learn more about using extensions with oneAPI, see [Using Visual Studio Code with Intel® oneAPI Toolkits](https://www.intel.com/content/www/us/en/develop/documentation/using-vs-code-with-intel-oneapi/top.html).
 
 ## Get started
-Start using this VS Code extension with guide [Get Started with Intel® Distribution for GDB* on Linux* OS Host](https://www.intel.com/content/www/us/en/docs/distribution-for-gdb/get-started-guide-linux/2025-1/overview.html).
+This extension supports GPU debugging on Linux and Windows.
+
+On Linux, start with [Get Started with Intel® Distribution for GDB* on Linux* OS Host](https://www.intel.com/content/www/us/en/docs/distribution-for-gdb/get-started-guide-linux/2025-1/overview.html).
+
+On Windows:
+1. Install the Intel oneAPI development tools, including Intel Distribution for GDB, and a supported Intel GPU driver for your hardware and toolkit version.
+2. Install the [Microsoft C/C++ extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools) in VS Code alongside this extension. Windows debugging uses the Microsoft C++ debugger for host code and `gdb-oneapi` for GPU kernels.
+3. Install the [Environment Configurator for Intel Software Developer Tools](https://marketplace.visualstudio.com/items?itemName=intel-corporation.oneapi-environment-configurator). It allows to initialize oneapi environment with `Intel oneAPI: Initialize default environment variables` command.
+4. Build your application with debug information and optimizations disabled, then generate the configurations as described below.
 
 ## Prepare Launch Configuration
-Note that this feature is only available for the Linux* target platform.
+Launch configuration generation is available for Linux and Windows target platforms.
 
 This extension enables the ability to prepare launch configurations for running
 and debugging projects created using Intel oneAPI toolkits:
 
 1. Open your DPC++ project in VS Code.
-2. Build your DPC++ project with the `-g` and `-O0` options to prepare for
-   debugging.
+2. Build your DPC++ project with debug information and optimizations disabled
+   (for example, `-g` and `-O0` with `icpx`, or `/Zi` and `/Od` with `icx-cl` on Windows).
 3. Press `Ctrl+Shift+P ( or View -> Command Palette... )` to open the Command
    Palette.
 4. Type **Intel oneAPI** and select `Intel oneAPI: Generate launch configurations`.
 5. Follow the prompts to add a DPC++ launch configuration.
 6. Open the C++ source file(s) that you will be debugging in the VS Code edit window.
-7. The configuration is now available to debug and run using the gdb-oneapi debugger. You can find it in .vscode/launch.json. To debug and run, click on the **Run** icon or press `Ctrl+Shift+D`.
+7. Open **Run and Debug** (`Ctrl+Shift+D`) and select the generated configuration from `.vscode/launch.json`. On Linux, select the `gdb-oneapi` **Launch** configuration. On Windows, select the `cppvsdbg` **Launch** configuration described below. Press `F5` to start debugging.
+
+### Windows debugging configurations
+
+On Windows, the generator creates two linked configurations:
+
+* `(cppvsdbg) <executable> Launch` starts the application with the Microsoft C++ debugger for host debugging.
+* `(gdb-oneapi) <executable> Attach` is used for GPU kernel debugging. The host configuration's `gdboneapiConfig` property identifies this configuration by name.
+
+Start the `cppvsdbg` **Launch** configuration, not the GPU **Attach** configuration directly. The extension starts `gdbserver-ze` and attaches `gdb-oneapi` automatically when the application initializes GPU debugging. Set breakpoints in your host and kernel source before starting.
+
+Keep `program` and `cwd` correct in both configurations. Set host application arguments, environment variables, and `stopAtEntry` in the `cppvsdbg` configuration; the generator's GPU configuration does not replace these host settings. If you rename the GPU configuration, update `gdboneapiConfig` in the host configuration to match.
 
 Note that you can modify the configuration manually. For example, you may need to change:
 
@@ -36,6 +55,73 @@ Note that you can modify the configuration manually. For example, you may need t
 
 More information about all the `launch.json` features can be found at [Configuring C/C++ debugging](https://code.visualstudio.com/docs/cpp/launch-json-reference).
 
+### Example Windows debugging configuration
+
+```json
+{
+   "name": "(gdb-oneapi) array-transform.exe Attach",
+   "miDebuggerPath": "gdb-oneapi",
+   "MIMode": "gdb",
+   "type": "cppdbg",
+   "request": "attach",
+   "program": "${workspaceFolder}/out/array-transform.exe",
+   "cwd": "${workspaceFolder}/out",
+   "externalConsole": false,
+   "setupCommands": [
+         {
+            "description": "Disable MI-async",
+            "text": "set mi-async off",
+            "ignoreFailures": true
+         },
+         {
+            "description": "Enable auto-load for all paths. Considered a security risk. See link for details: https://sourceware.org/gdb/current/onlinedocs/gdb.html/Auto_002dloading-safe-path.html",
+            "text": "set auto-load safe-path /",
+            "ignoreFailures": true
+         },
+         {
+            "description": "Enable pretty-printing for gdb",
+            "text": "set print pretty on",
+            "ignoreFailures": true
+         },
+         {
+            "description": "Enable pretty-printing for mi/gdb",
+            "text": "-enable-pretty-printing",
+            "ignoreFailures": true
+         },
+         {
+            "description": "Set Disassembly Flavor to Intel",
+            "text": "set disassembly intel",
+            "ignoreFailures": true
+         },
+         {
+            "description": "Do not display function arguments when printing a stack frame",
+            "text": "set print frame-arguments none",
+            "ignoreFailures": true
+         }
+   ]
+},
+{
+   "name": "(cppvsdbg) array-transform.exe Launch",
+   "type": "cppvsdbg",
+   "request": "launch",
+   "program": "${workspaceFolder}/out/array-transform.exe",
+   "cwd": "${workspaceFolder}/out",
+   "args": [],
+   "stopAtEntry": false,
+   "console": "integratedTerminal",
+   "environment": [
+      {
+         "name": "ZET_ENABLE_PROGRAM_DEBUGGING",
+         "value": "1"
+      },
+      {
+         "name": "ONEAPI_DEVICE_SELECTOR",
+         "value": "level_zero:0"
+      }
+   ],
+   "gdboneapiConfig": "(gdb-oneapi) array-transform.exe Attach"
+}
+```
 ## Debugger Health Checks for oneAPI
 
 ![Debugger Health Checks](/media/healthCheckC.png)

@@ -24,9 +24,6 @@ const debugConfigTemplate = {
     program: "${workspaceFolder}/your_executable",
     cwd: "${workspaceFolder}/your_build_directory",
     args: [] as string[],
-    environment: [
-        { name: "ZET_ENABLE_PROGRAM_DEBUGGING", value: "1" },
-    ],
     ... (windowsPlatform ? { externalConsole: false } : {}),
     setupCommands: [
         { description: "Disable MI-async", text: "set mi-async off", ignoreFailures: true },
@@ -47,7 +44,9 @@ const cppvsdbgConfigTemplate = {
     args: [] as string[],
     stopAtEntry: false,
     console: "integratedTerminal",
-    environment: [] as string[]
+    environment: [
+        { name: "ZET_ENABLE_PROGRAM_DEBUGGING", value: "1" },
+    ]
 };
 
 export class LaunchConfigurator {
@@ -119,7 +118,7 @@ export class LaunchConfigurator {
             placeHolder: "Include ONEAPI_DEVICE_SELECTOR environment variable?"
         });
 
-        let newEnvironment = [...debugConfigTemplate.environment];
+        let newEnvironment = [...cppvsdbgConfigTemplate.environment];
 
         if (oneApiDeviceSelectorSelection === "yes") {
             const oneApiDeviceArgument = await vscode.window.showInputBox({
@@ -142,13 +141,17 @@ export class LaunchConfigurator {
             ... (!windowsPlatform ? { stopAtEntry: stopAtEntrySelection === "yes" } : {}),
             args,
             program: [cwd, parse(execFile).base].join(posix.sep),
-            environment: newEnvironment
+            ... (!windowsPlatform ? { environment: newEnvironment } : {}),
         };
 
         debugConfig.name = execFile === "" ? "Launch_template" : `(${OneApiDebuggerName}) ${parse(execFile).base} ${windowsPlatform ? "Attach" : "Launch"}`;
 
-        await this.addTasksToLaunchConfig(debugConfig);
+        const tasks = await this.addTasksToLaunchConfig();
 
+        if (!windowsPlatform) {
+            debugConfig.preLaunchTask = tasks.preLaunchTask;
+            debugConfig.postDebugTask = tasks.postDebugTask;
+        }
         const launchConfig = vscode.workspace.getConfiguration("launch");
         const configurations = launchConfig.configurations;
         const isUniq = await this.checkLaunchItem(configurations, debugConfig);
@@ -167,7 +170,10 @@ export class LaunchConfigurator {
                 ...cppvsdbgConfigTemplate,
                 cwd: cwd,
                 program: [cwd, parse(execFile).base].join(posix.sep),
-                gdboneapiConfig: debugConfig.name
+                gdboneapiConfig: debugConfig.name,
+                environment: newEnvironment,
+                preLaunchTask: tasks.preLaunchTask,
+                postDebugTask: tasks.postDebugTask
             };
 
             cppvsdbgDebugConfig.name = execFile === "" ? "Launch_cppvsdbg_template" : `(cppvsdbg) ${parse(execFile).base} Launch`;
@@ -310,10 +316,11 @@ export class LaunchConfigurator {
         return true;
     }
 
-    private async addTasksToLaunchConfig(newDebugConfig: any): Promise<boolean> {
+    private async addTasksToLaunchConfig(): Promise<{preLaunchTask: string; postDebugTask: string}> {
         const taskConfig = vscode.workspace.getConfiguration("tasks");
         const existTasks = taskConfig.tasks;
         const tasksList: string[] = [];
+        const tasks: { preLaunchTask: string; postDebugTask: string } = { preLaunchTask: "", postDebugTask: "" };
 
         for (const task in existTasks) {
             tasksList.push(existTasks[task].label);
@@ -325,7 +332,7 @@ export class LaunchConfigurator {
         const preLaunchTask = await vscode.window.showQuickPick(tasksList, preLaunchTaskOptions);
 
         if (preLaunchTask && preLaunchTask !== "Skip adding preLaunchTask") {
-            newDebugConfig.preLaunchTask = preLaunchTask;
+            tasks.preLaunchTask = preLaunchTask;
         }
         tasksList.pop();
         const postDebugTaskOptions: vscode.InputBoxOptions = {
@@ -336,9 +343,9 @@ export class LaunchConfigurator {
         const postDebugTask = await vscode.window.showQuickPick(tasksList, postDebugTaskOptions);
 
         if (postDebugTask && postDebugTask !== "Skip adding postDebugTask") {
-            newDebugConfig.postDebugTask = postDebugTask;
+            tasks.postDebugTask = postDebugTask;
         }
-        return true;
+        return tasks;
     }
 
     private async findExecutables(projectRootDir: string): Promise<string[]> {

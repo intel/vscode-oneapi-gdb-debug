@@ -1,5 +1,13 @@
 # Change Log
 
+##  0.6.3_pre
+
+  - Re-enabled the extension
+
+  - Enabled kernel debugging on Windows
+
+  - Various bug fixes and performance improvements
+
 ##  0.5.2
 
   - Added thread filtering support in the oneAPI GPU Threads view
