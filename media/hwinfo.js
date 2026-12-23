@@ -30,6 +30,10 @@
     function setVSCodeMessageListener() {
         // Set up message listener to handle messages sent from VS Code extension
         window.addEventListener("message", event => {
+            if (event.origin !== window.location.origin) {
+                return;
+            }
+
             const message = event.data; // The JSON data that the extension sent
 
             switch (message.command) {

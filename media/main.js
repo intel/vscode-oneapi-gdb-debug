@@ -340,6 +340,10 @@
 
     function setVSCodeMessageListener() {
         window.addEventListener("message", (event) => {
+            if (event.origin !== window.location.origin) {
+                return;
+            }
+
             const command = event.data.command;
             const data = JSON.parse(event.data.payload);
 
@@ -924,7 +928,7 @@
     }
 
     function displayNewData(newLanes) {
-        document.getElementById("simd-view").innerHTML = newLanes;
+        document.getElementById("simd-view").textContent = newLanes;
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -937,7 +941,7 @@
                 const previousLane = document.getElementById(previousLaneId);
 
                 previousLane.classList.remove("current");
-                previousLane.innerHTML = activeSymbol;
+                previousLane.textContent = activeSymbol;
             }
         }
     }

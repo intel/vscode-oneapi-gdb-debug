@@ -203,6 +203,10 @@
 
     function setVSCodeMessageListener() {
         window.addEventListener("message", (event) => {
+            if (event.origin !== window.location.origin) {
+                return;
+            }
+
             const command = event.data.command;
             const data = JSON.parse(event.data.payload);
 

@@ -354,7 +354,7 @@ export class LaunchConfigurator {
                 ? `powershell -command "Get-ChildItem '${projectRootDir}' -recurse -Depth 3 -include '*.exe' -Name | ForEach-Object -Process {$execPath='${projectRootDir}' +'\\'+ $_;echo $execPath}"`
                 : `find ${projectRootDir} -maxdepth 3 -exec file {} \\; | grep -i elf | cut -f1 -d ':'`;
             const pathsToExecutables = execSync(cmd).toString().split("\n").filter(path => path);
-            return pathsToExecutables.map(onePath => posix.normalize(onePath.replace("\r", "")).split(/[\\/]/g).join(posix.sep));
+            return pathsToExecutables.map(onePath => posix.normalize(onePath.replace(/\r/g, "")).split(/[\\/]/g).join(posix.sep));
         } catch (error) {
             log.error("An error occurred:", error);
             return [];
