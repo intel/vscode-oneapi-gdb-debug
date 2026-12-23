@@ -24,7 +24,7 @@ jobs:
       - name: Build the package
         run: yarn install  && yarn run package
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: debug-extension
           path: ./*.vsix
