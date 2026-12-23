@@ -16,7 +16,7 @@ jobs:
     container: node:24-bookworm-slim
     steps:
       - name: Check out repository code
-        uses: actions/checkout@v2
+        uses: actions/checkout@v7
       - name: Enable corepack
         run: corepack enable 
       - name: yarn version
