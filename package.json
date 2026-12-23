@@ -592,8 +592,8 @@
         "@types/source-map-support": "^0.5.10",
         "@types/ssh2": "^1.15.6",
         "@types/vscode": "^1.138.0",
-        "@typescript-eslint/eslint-plugin": "^8.75.0",
-        "@typescript-eslint/parser": "^8.75.0",
+        "@typescript-eslint/eslint-plugin": "^8.76.0",
+        "@typescript-eslint/parser": "^8.76.0",
         "@vscode/debugprotocol": "^1.68.0",
         "@vscode/test-electron": "^3.1.0",
         "@vscode/vsce": "^4.1.1",
@@ -601,15 +601,15 @@
         "chai": "^6.3.0",
         "eslint": "^10.16.0",
         "globals": "^17.15.0",
-        "minimatch": "^11.0.13",
+        "minimatch": "^11.0.20",
         "mocha": "^12.0.3",
         "mocha-multi-reporters": "^1.5.2",
         "node-ssh": "^14.0.0",
         "source-map-support": "^0.5.21",
         "type-fest": "^6.0.3",
-        "typescript": "^7.0.2",
-        "typescript-eslint": "^8.75.0",
-        "vscode-extension-tester": "^8.31.0"
+        "typescript": "^7.1.2",
+        "typescript-eslint": "^8.76.0",
+        "vscode-extension-tester": "^8.33.0"
     },
     "dependencies": {
         "@vscode/codicons": "0.0.46-24"
