@@ -29,15 +29,31 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v7
     
+    # CodeQL does not need the dependencies with build-mode none.  Only
+    # install them in the private repository, which runs on its own
+    # runner.
     - name: Setup Node.js
+      if: github.event.repository.private
       uses: actions/setup-node@v4
       with:
         node-version: '24'
 
     - name: Enable Corepack
+      if: github.event.repository.private
       run: corepack enable
 
+    # Set the proxy for yarn from the YARN_PROXY repository variable,
+    # if the repository defines one.
+    - name: Configure yarn proxy
+      if: github.event.repository.private && vars.YARN_PROXY != ''
+      env:
+        YARN_PROXY: ${{ vars.YARN_PROXY }}
+      run: |
+        yarn config set --home httpProxy "$YARN_PROXY"
+        yarn config set --home httpsProxy "$YARN_PROXY"
+
     - name: Install dependencies
+      if: github.event.repository.private
       run: yarn install
     
     - name: Initialize CodeQL

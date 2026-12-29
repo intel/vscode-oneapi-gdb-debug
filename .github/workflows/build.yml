@@ -21,7 +21,16 @@ jobs:
       - name: Check out repository code
         uses: actions/checkout@v2
       - name: Enable corepack
-        run: corepack enable 
+        run: corepack enable
+      # Set the proxy for yarn from the YARN_PROXY repository variable,
+      # if the repository defines one.
+      - name: Configure yarn proxy
+        if: vars.YARN_PROXY != ''
+        env:
+          YARN_PROXY: ${{ vars.YARN_PROXY }}
+        run: |
+          yarn config set --home httpProxy "$YARN_PROXY"
+          yarn config set --home httpsProxy "$YARN_PROXY"
       - name: yarn version
         run: yarn -v && node -v
       - name: Build the package

@@ -79,8 +79,11 @@ async function CheckOnlineHelpTest(): Promise<void> {
                 await popupOpenButton.click();
                 await Wait(2 * 1000);
                 const currentCount = await ProcessStart(BrowserCheckCommand) as string;
-                const httpsAgent = new HttpsProxyAgent("http://proxy-dmz.intel.com:912");
-                const { status } = await axios.get(link, { httpsAgent: httpsAgent });
+                // Use the proxy from the environment, if any.
+                const proxy = process.env.HTTPS_PROXY ?? process.env.https_proxy;
+                const { status } = await axios.get(link, proxy
+                    ? { httpsAgent: new HttpsProxyAgent(proxy), proxy: false }
+                    : {});
 
                 await ProcessStart(process.platform === "linux" ? "pkill -f firefox" : "taskkill /IM firefox.exe /F");
                 const message = `Actual: '${Number(currentCount)}' ${Number(currentCount) > Number(initCount) ? ">" : "<"} '${Number(initCount)}' | Expected: '${Number(currentCount)}' > '${Number(initCount)}'`;
