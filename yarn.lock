@@ -3157,7 +3157,7 @@ __metadata:
     chai: "npm:^6.3.0"
     eslint: "npm:^10.16.0"
     globals: "npm:^17.15.0"
-    minimatch: "npm:^11.0.13"
+    minimatch: "npm:^11.0.25"
     mocha: "npm:^12.0.3"
     mocha-multi-reporters: "npm:^1.5.2"
     node-ssh: "npm:^14.0.0"
